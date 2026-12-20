@@ -128,9 +128,9 @@ export function SettingsScreen() {
         )}
       </section>
 
-      {!V.schmerz && <section className="card stack" style={{ gap: 12 }}>
+      <section className="card stack" style={{ gap: 12 }}>
         <h2>App zurücksetzen</h2>
-        <p className="muted" style={{ fontSize: 15, lineHeight: 1.45 }}>Löscht alles: Trainings im Verlauf, Tests, Erfolge, eigene Übungen und Trainings, Favoriten und Einstellungen. Danach ist die App wie neu.</p>
+        <p className="muted" style={{ fontSize: 15, lineHeight: 1.45 }}>Löscht alles: Trainings im Verlauf, Schmerztagebuch, Erfolge, eigene Übungen und Trainings, Favoriten und Einstellungen. Danach ist die App wie neu.</p>
         {reset === 0 && <button className="btn ghost" onClick={() => setReset(1)}>App zurücksetzen</button>}
         {reset === 1 && (
           <div className="stack">
@@ -154,7 +154,7 @@ export function SettingsScreen() {
             </div>
           </div>
         )}
-      </section>}
+      </section>
     </div>
   );
 }

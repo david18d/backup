@@ -9,6 +9,7 @@ import { loadDraft } from './screens/training-draft';
 import { StartScreen } from './screens/StartScreen';
 import { TrainingScreen } from './screens/TrainingScreen';
 import { PainScreen, PainDiaryScreen } from './screens/PainScreen';
+import { KategorieScreen } from './screens/KategorieScreen';
 import { UnitsScreen, UnitEditScreen } from './screens/UnitsScreen';
 import { ExercisesScreen, ExerciseEditScreen } from './screens/ExercisesScreen';
 import { HistoryScreen } from './screens/HistoryScreen';
@@ -141,6 +142,7 @@ export function App({ initialCelebrations }: { initialCelebrations: Celebration[
         <div key={i} className="overlay" style={{ display: i === stack.length - 1 ? 'block' : 'none' }}>
           {r.name === 'training' && <TrainingScreen unitId={r.unitId} />}
           {r.name === 'pain' && <PainScreen datum={r.datum} />}
+          {r.name === 'kategorie' && <KategorieScreen art={r.art} />}
           {r.name === 'painDiary' && <PainDiaryScreen />}
           {r.name === 'unitEdit' && <UnitEditScreen unitId={r.unitId} />}
           {r.name === 'exercises' && <ExercisesScreen />}

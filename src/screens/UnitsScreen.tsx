@@ -9,11 +9,10 @@ import { PunkteChips } from '../components/Punkte';
 import { UebungenListe } from '../components/UebungenListe';
 import { IntensitaetBalken } from '../components/Intensitaet';
 import { Icon } from '../components/Icon';
-import { ScreenHeader, Stepper, Switch } from '../components/ui';
+import { ScreenHeader, Stepper } from '../components/ui';
 import type { Exercise, Unit, UnitItem } from '../types';
 import { V } from '../variant';
-// Gruppen für den Trainings-Katalog (BackUp hat keine)
-const GRUPPEN: { id: string; name: string }[] = [];
+import { GRUPPEN } from '../variants/backup';
 
 export function UnitsScreen() {
   const app = useApp();
@@ -29,7 +28,7 @@ export function UnitsScreen() {
     const id = newId();
     const { abschluss, hinweis, keinZirkel, fingerEinheit, dauerMin } = u;
     await db.units.put({
-      id, name: `Kopie von ${u.name}`, vordefiniert: false, gruppe: V.id === 'locked' ? 'eigene' : undefined, items: structuredClone(u.items), reihenfolge: max + 1, inRotation: false,
+      id, name: `Kopie von ${u.name}`, vordefiniert: false, gruppe: 'eigene', items: structuredClone(u.items), reihenfolge: max + 1, inRotation: false,
       abschluss, hinweis, keinZirkel, fingerEinheit, dauerMin
     });
     app.push({ name: 'unitEdit', unitId: id });
@@ -42,46 +41,12 @@ export function UnitsScreen() {
     app.push({ name: 'unitEdit', unitId: id });
   };
 
-  if (V.id === 'locked') return <Katalog units={units} exercises={exercises} copy={copy} createEmpty={createEmpty} />;
-
-  return (
-    <div className="screen">
-      <h1>Trainings</h1>
-      <p className="muted" style={{ fontSize: 15, lineHeight: 1.45 }}>Trainings in der Rotation werden dir abwechselnd als „Nächstes Training“ vorgeschlagen. Starten kannst du jedes.</p>
-      {units.map((u) => {
-        const names = u.items.map((i) => exercises.find((e) => e.id === i.exerciseId)?.name).filter(Boolean);
-        const punkte = berechnePunkte(u.items.map((i) => ({ exerciseId: i.exerciseId, schmerzVeraenderung: 'gleich' as const, saetze: Array.from({ length: i.saetze }, () => ({})) })), exercises);
-        return (
-          <section key={u.id} className="card stack" style={{ gap: 12 }}>
-            <div className="spread" style={{ alignItems: 'flex-start' }}>
-              <div style={{ minWidth: 0 }}>
-                <h3 style={{ fontSize: 19 }}>{u.name}</h3>
-                <p className="small muted" style={{ marginTop: 4, lineHeight: 1.4 }}>
-                  {names.length} {names.length === 1 ? 'Übung' : 'Übungen'}: {names.join(', ') || '–'}
-                </p>
-                <div style={{ marginTop: 6 }}><PunkteChips punkte={punkte} /></div>
-              </div>
-              <span className={u.vordefiniert ? 'tag grey' : 'tag'}>{u.vordefiniert ? 'Vorlage' : 'Eigene'}</span>
-            </div>
-            <Switch checked={u.inRotation} onChange={(v) => db.units.update(u.id, { inRotation: v })} label="In der Rotation" />
-            <button className="btn" disabled={u.items.length === 0} onClick={() => app.push({ name: 'training', unitId: u.id })}>Starten</button>
-            <div className={u.vordefiniert ? 'stack' : 'grid2'}>
-              {!u.vordefiniert && (
-                <button className="btn small secondary" style={{ width: '100%' }} onClick={() => app.push({ name: 'unitEdit', unitId: u.id })}><Icon name="edit" size={18} /> Bearbeiten</button>
-              )}
-              <button className="btn small secondary" style={{ width: '100%' }} onClick={() => copy(u)}><Icon name="copy" size={18} /> {u.vordefiniert ? 'Als Vorlage kopieren' : 'Kopieren'}</button>
-            </div>
-          </section>
-        );
-      })}
-      <button className="btn secondary" onClick={createEmpty}><Icon name="plus" size={20} /> Eigenes Training erstellen</button>
-    </div>
-  );
+  return <Katalog units={units} exercises={exercises} copy={copy} createEmpty={createEmpty} />;
 }
 
 const GRUPPEN_NAME: Record<string, string> = Object.fromEntries(GRUPPEN.map((g) => [g.id, g.name]));
 
-/** LOCKED: Trainings-Katalog mit Gruppen-Filter und Favoriten-Stern. */
+/** Trainings-Katalog mit Gruppen-Filter und Favoriten-Stern. */
 function Katalog({ units, exercises, copy, createEmpty }: { units: Unit[]; exercises: Exercise[]; copy: (u: Unit) => void; createEmpty: () => void }) {
   const app = useApp();
   const favs = units.filter((u) => u.inRotation).length;

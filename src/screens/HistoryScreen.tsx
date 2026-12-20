@@ -137,11 +137,11 @@ export function HistoryScreen() {
               </div>
               {V.id !== 'backup' && <div style={{ paddingLeft: 48 }}><PunkteChips punkte={wochenPunkte(sessions, exercises, w)} /></div>}
               {inWeek.map((x) => (
-                <div key={x.id} className="stack small" style={{ paddingLeft: 48, gap: 4, cursor: V.schmerz ? undefined : 'pointer' }}
-                  {...(V.schmerz ? {} : { role: 'button', tabIndex: 0, 'aria-label': `Training vom ${formatShort(sessionDay(x))} öffnen`, onClick: () => setOffen(x) })}>
+                <div key={x.id} className="stack small" style={{ paddingLeft: 48, gap: 4, cursor: 'pointer' }}
+                  role="button" tabIndex={0} aria-label={`Training vom ${formatShort(sessionDay(x))} öffnen`} onClick={() => setOffen(x)}>
                   <div className="spread">
                     <span>{formatShort(sessionDay(x))} · {units.find((u) => u.id === x.unitId)?.name ?? x.unitName ?? 'Training'}</span>
-                    <span className="muted row" style={{ gap: 4 }}>{formatDuration(x.dauer)} Min.{!V.schmerz && <Icon name="chevron" size={16} />}</span>
+                    <span className="muted row" style={{ gap: 4 }}>{formatDuration(x.dauer)} Min.<Icon name="chevron" size={16} /></span>
                   </div>
                   <PunkteChips punkte={sessionPunkte(x, exercises)} />
                 </div>
@@ -155,7 +155,7 @@ export function HistoryScreen() {
   );
 }
 
-/** LOCKED: gespeichertes Training ansehen und weitertrainieren. */
+/** Gespeichertes Training ansehen und weitertrainieren. */
 function TrainingDetail({ s, units, exercises, sessions, onClose }: { s: Session; units: Unit[]; exercises: Exercise[]; sessions: Session[]; onClose: () => void }) {
   const app = useApp();
   const unit = units.find((u) => u.id === s.unitId);

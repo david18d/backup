@@ -110,7 +110,7 @@ export function ExerciseEditScreen({ id }: { id?: string }) {
           <div className="field">
             <span className="label">Was wird hauptsächlich gezählt?</span>
             <div className="stack" style={{ gap: 6 }}>
-              {(['wdh', 'zeit', 'gewicht_wdh', ...(V.id === 'locked' ? ['gewicht_zeit'] : []), 'routen'] as Messart[]).map((m) => (
+              {(['wdh', 'zeit', 'gewicht_wdh', 'gewicht_zeit', 'routen'] as Messart[]).map((m) => (
                 <button key={m} className="chip" aria-pressed={form.messart === m} onClick={() => set({ messart: m, parameter: paramsOf({ messart: m, parameter: form.parameter }) })}>{MESSART_NAME[m]}</button>
               ))}
             </div>
@@ -132,7 +132,7 @@ export function ExerciseEditScreen({ id }: { id?: string }) {
         <div className="stack" style={{ marginTop: 8 }}>
           {form.pausiert && <p className="notice warn">Pausiert: {form.pausiertGrund ?? 'von dir pausiert'}.</p>}
           <button className="btn secondary" onClick={togglePause}>{form.pausiert ? 'Wieder aktivieren' : 'Übung pausieren'}</button>
-          {!V.schmerz && !readOnly && (confirmDelete ? (
+          {!readOnly && (confirmDelete ? (
             <div className="card stack">
               <p>„{form.name}“ wirklich löschen? Sie verschwindet auch aus deinen eigenen Trainings. Dein Verlauf bleibt erhalten.</p>
               <div className="grid2">

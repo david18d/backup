@@ -107,7 +107,7 @@ function StartContent({ settings, stats, sessions, units, weeks, painToday, exer
         </div>
       </section>
 
-      <LevelKarten gesamt={gesamtPunkte(sessions, exercises)} woche={wochenPunkte(sessions, exercises, weekStart(today))} />
+      <LevelKarten gesamt={gesamtPunkte(sessions, exercises)} woche={wochenPunkte(sessions, exercises, weekStart(today))} onOpen={(art) => app.push({ name: 'kategorie', art })} />
 
       {streak.aktuell === 0 && streak.gebrochen && beste > 0 && (
         <p className="notice peach">Neue Serie startet – deine beste bleibt {beste} {beste === 1 ? 'Woche' : 'Wochen'}.</p>

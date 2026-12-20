@@ -353,7 +353,7 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
     window.scrollTo(0, 0);
   };
 
-  /** Frei zu einer anderen Übung springen (LOCKED). */
+  /** Frei zu einer anderen Übung springen. */
   const springe = (i: number) => {
     if (i === draft.current && draft.phase === 'sets') return;
     setSatzPause(null);
@@ -371,8 +371,8 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
     window.scrollTo(0, 0);
   };
 
-  /** Wischen: links = nächste Übung, rechts = vorige (LOCKED). */
-  const wischen = V.schmerz ? {} : {
+  /** Wischen: links = nächste Übung, rechts = vorige. */
+  const wischen = {
     onTouchStart: (e: React.TouchEvent) => {
       const t = e.touches[0];
       // Nicht in der Übungsleiste (die scrollt selbst) und nicht mit mehreren Fingern
@@ -421,14 +421,14 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
           ) : (
             <div className="segments" style={{ gridTemplateColumns: `repeat(${activeIdx.length}, minmax(0, 1fr))` }}>
               {activeIdx.map((i, k) => (
-                <span key={i} style={{ background: (V.schmerz ? k < pos : !!draft.entries[i].feedback || draft.entries[i].skipped) ? 'var(--orange)' : k === pos ? 'var(--accent-2)' : undefined }} />
+                <span key={i} style={{ background: (!!draft.entries[i].feedback || draft.entries[i].skipped) ? 'var(--orange)' : k === pos ? 'var(--accent-2)' : undefined }} />
               ))}
             </div>
           )}
         </div>
       </div>
 
-      {!V.schmerz && activeIdx.length > 1 && (
+      {activeIdx.length > 1 && (
         <div className="row chip-scroll" style={{ gap: 8 }} role="group" aria-label="Zu Übung springen">
           {activeIdx.map((i, k) => {
             const e = draft.entries[i];
@@ -678,7 +678,7 @@ function StartView({ unit, units, sessions, exById, activeIdx, onStart }: {
             {unit.items.map((v, i) => {
               const ex = exById(v.exerciseId);
               const aktiv = activeIdx.includes(i);
-              const erklaerbar = !V.schmerz && !!ex?.beschreibung;
+              const erklaerbar = !!ex?.beschreibung;
               const auf = erklaerbar && offen === i;
               return (
                 <div key={i} className="stack" style={{ gap: 2, opacity: aktiv ? 1 : 0.5, cursor: erklaerbar ? 'pointer' : undefined }}

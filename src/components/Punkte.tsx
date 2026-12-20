@@ -3,10 +3,12 @@ import type { Kategorie, Punkte } from '../types';
 import { anteil, fmtPunkte, levelInfo, PUNKTE_ARTEN, PUNKTE_FARBE, PUNKTE_HELL, PUNKTE_ICON, PUNKTE_NAME, summe, type PunkteArt } from '../logic/points';
 
 /** Level-Karte einer Punkteart: Level, Balken bis zum nächsten Level, optional Wochenpunkte. */
-export function LevelKarte({ art, gesamt, woche }: { art: PunkteArt; gesamt: number; woche?: number }) {
+export function LevelKarte({ art, gesamt, woche, onOpen }: { art: PunkteArt; gesamt: number; woche?: number; onOpen?: () => void }) {
   const info = levelInfo(gesamt);
+  const Tag = onOpen ? 'button' : 'section';
   return (
-    <section className="card stack" style={{ gap: 8, padding: '14px 14px' }}>
+    <Tag className="card stack" style={{ gap: 8, padding: '14px 14px', ...(onOpen ? { border: 0, textAlign: 'left', width: '100%', font: 'inherit', color: 'inherit', cursor: 'pointer' } : {}) }}
+      {...(onOpen ? { onClick: onOpen, 'aria-label': `${PUNKTE_NAME[art]} Level ${info.level} öffnen` } : {})}>
       <div className="row" style={{ gap: 8 }}>
         <span className="punkte-icon" style={{ background: PUNKTE_HELL[art], color: PUNKTE_FARBE[art] }}>
           <Icon name={PUNKTE_ICON[art]} size={20} stroke={2.4} />
@@ -29,14 +31,14 @@ export function LevelKarte({ art, gesamt, woche }: { art: PunkteArt; gesamt: num
         <span style={{ width: `${(info.imLevel / info.spanne) * 100}%`, background: PUNKTE_FARBE[art] }} />
       </span>
       <span className="muted" style={{ fontSize: 12 }}>noch {fmtPunkte(info.bisNaechstes)} bis Level {info.level + 1}</span>
-    </section>
+    </Tag>
   );
 }
 
-export function LevelKarten({ gesamt, woche }: { gesamt: Punkte; woche?: Punkte }) {
+export function LevelKarten({ gesamt, woche, onOpen }: { gesamt: Punkte; woche?: Punkte; onOpen?: (art: PunkteArt) => void }) {
   return (
     <div className="grid2" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-      {PUNKTE_ARTEN.map((a) => <LevelKarte key={a} art={a} gesamt={gesamt[a] ?? 0} woche={woche ? woche[a] ?? 0 : undefined} />)}
+      {PUNKTE_ARTEN.map((a) => <LevelKarte key={a} art={a} gesamt={gesamt[a] ?? 0} woche={woche ? woche[a] ?? 0 : undefined} onOpen={onOpen ? () => onOpen(a) : undefined} />)}
     </div>
   );
 }

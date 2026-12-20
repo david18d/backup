@@ -1,6 +1,34 @@
 import type { Variant } from '../variant';
 import { BACKUP_ACHIEVEMENTS } from '../logic/achievements';
-import { GRUNDREGELN, REGEL_ABSTEIGEN, SEED_EXERCISES, SEED_UNITS } from '../seed';
+import { GRUNDREGELN, REGEL_ABSTEIGEN, SEED_EXERCISES, SEED_UNITS, type SeedExercise } from '../seed';
+import { LOCKED_EXERCISES } from '../katalog/exercises';
+import { GRUPPEN as KLETTER_GRUPPEN, LOCKED_UNITS } from '../katalog/units';
+
+/** Gruppen im Trainings-Katalog: zuerst der Rücken-Plan, dann die Kletter-Trainings */
+export const GRUPPEN: { id: string; name: string }[] = [{ id: 'ruecken', name: 'Rücken-Plan' }, ...KLETTER_GRUPPEN];
+
+/** Kletter-Kategorien (finger, zug, …) auf Gesundheit/Bouldern abbilden */
+function kategorieVon(k: string): string {
+  const t = k.split('+');
+  const klettern = t.some((x) => ['finger', 'zug', 'wand'].includes(x));
+  const gesund = t.some((x) => ['core', 'anta', 'mobility'].includes(x));
+  return klettern && gesund ? 'beide' : klettern ? 'bouldern' : 'gesundheit';
+}
+
+// Übungen, die es in BackUp schon gibt, behalten ihre BackUp-Fassung (nur die Hantel-Auswahl kommt dazu)
+const KLETTER = new Map(LOCKED_EXERCISES.map((e) => [e.id, e]));
+const EXERCISES: SeedExercise[] = [
+  ...SEED_EXERCISES.map((e) => {
+    const hantel = KLETTER.get(e.id)?.parameter?.find((p) => p.id === 'hantel');
+    return hantel && !e.parameter?.some((p) => p.id === 'hantel') ? { ...e, parameter: [...(e.parameter ?? []), hantel] } : e;
+  }),
+  ...LOCKED_EXERCISES.filter((e) => !SEED_EXERCISES.some((b) => b.id === e.id)).map((e) => ({ ...e, kategorie: kategorieVon(e.kategorie) }))
+];
+
+const UNITS = [
+  ...SEED_UNITS.map((u) => ({ ...u, gruppe: 'ruecken' })),
+  ...LOCKED_UNITS.map((u) => ({ ...u, reihenfolge: u.reihenfolge + 100 }))
+];
 
 export const BACKUP: Variant = {
   id: 'backup',
@@ -32,8 +60,8 @@ export const BACKUP: Variant = {
     { wert: 'beide', name: 'Beides', passt: (k) => k === 'beide' }
   ],
   standardKategorie: 'gesundheit',
-  exercises: SEED_EXERCISES,
-  units: SEED_UNITS,
+  exercises: EXERCISES,
+  units: UNITS,
   achievements: BACKUP_ACHIEVEMENTS,
   grundregeln: GRUNDREGELN,
   regelAbsteigen: REGEL_ABSTEIGEN,

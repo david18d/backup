@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PainLog, Session, Settings, Unit, WeekStatus } from '../types';
 import { addDays, weekStart } from './dates';
-import { computeStreak, evaluateWeeks, jokerAvailable, longestPainLogRun, nextUnit, pauseReason } from './rules';
+import { computeStreak, entryScore, evaluateWeeks, formatScore, jokerAvailable, longestPainLogRun, nextUnit, pauseReason } from './rules';
 
 const settings: Settings = {
   id: 'main',
@@ -117,5 +117,14 @@ describe('longestPainLogRun', () => {
   it('zählt aufeinanderfolgende Tage', () => {
     const logs = ['2026-01-01', '2026-01-02', '2026-01-03', '2026-01-05'].map((d) => pain(d, 1));
     expect(longestPainLogRun(logs)).toBe(3);
+  });
+});
+
+describe('Bestwerte mit halben Kilos', () => {
+  it('Gewicht und Wiederholungen bleiben lesbar', () => {
+    const e = (gewicht: number, rest: object) => ({ exerciseId: 'x', schmerzVeraenderung: 'gleich' as const, saetze: [{ gewicht, ...rest }] });
+    expect(formatScore(entryScore(e(27.5, { wdh: 3 }), 'gewicht_wdh'), 'gewicht_wdh')).toBe('27,5 kg × 3');
+    expect(formatScore(entryScore(e(-2.5, { sekunden: 10 }), 'gewicht_zeit'), 'gewicht_zeit')).toBe('−2,5 kg × 10 s');
+    expect(entryScore(e(27.5, { wdh: 1 }), 'gewicht_wdh')).toBeGreaterThan(entryScore(e(27, { wdh: 12 }), 'gewicht_wdh'));
   });
 });

@@ -72,7 +72,6 @@ export function HistoryScreen() {
       <h1>Verlauf</h1>
 
       <section className="card stack">
-        <h2>Punkte pro Woche</h2>
         <PunkteDiagramm sessions={sessions} exercises={exercises} />
         <PunkteLegende />
       </section>

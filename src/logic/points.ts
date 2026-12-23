@@ -3,7 +3,7 @@
 import type { Exercise, Kategorie, Punkte, Session, SessionEintrag } from '../types';
 import { V, type PunkteArtDef } from '../variant';
 import { sessionDay } from './rules';
-import { addDays, weekStart } from './dates';
+import { weekStart } from './dates';
 
 const ARTEN = () => V.punkteArten;
 const map = (f: (a: PunkteArtDef) => string): Record<string, string> => Object.fromEntries(ARTEN().map((a) => [a.id, f(a)]));
@@ -52,15 +52,6 @@ export function gesamtPunkte(sessions: Session[], exercises: Exercise[]): Punkte
 
 export function wochenPunkte(sessions: Session[], exercises: Exercise[], wocheStart: string): Punkte {
   return gesamtPunkte(sessions.filter((s) => weekStart(sessionDay(s)) === wocheStart), exercises);
-}
-
-/** Punkte der letzten `anzahl` Wochen, älteste zuerst. */
-export function punkteVerlauf(sessions: Session[], exercises: Exercise[], today: string, anzahl = 12): { woche: string; punkte: Punkte }[] {
-  const current = weekStart(today);
-  return Array.from({ length: anzahl }, (_, i) => {
-    const woche = addDays(current, -7 * (anzahl - 1 - i));
-    return { woche, punkte: wochenPunkte(sessions, exercises, woche) };
-  });
 }
 
 export { levelSchwelle, levelInfo, type LevelInfo } from './levels';

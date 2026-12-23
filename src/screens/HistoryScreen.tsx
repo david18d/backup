@@ -11,8 +11,8 @@ import { clearDraft, loadDraft, saveDraft } from './training-draft';
 import { addDays, dayKey, formatDuration, formatShort, weekStart } from '../logic/dates';
 import { hantelVon, sessionDay } from '../logic/rules';
 import { paramScore, paramsOf } from '../logic/params';
-import { punkteVerlauf, sessionPunkte, wochenPunkte } from '../logic/points';
-import { PunkteBalken, PunkteChips, PunkteLegende } from '../components/Punkte';
+import { sessionPunkte, wochenPunkte } from '../logic/points';
+import { PunkteDiagramm, PunkteChips, PunkteLegende } from '../components/Punkte';
 import { V } from '../variant';
 
 const STATUS: Record<WochenStatusArt | 'laufend', { label: string; icon: string; bg: string; fg: string }> = {
@@ -73,7 +73,7 @@ export function HistoryScreen() {
 
       <section className="card stack">
         <h2>Punkte pro Woche</h2>
-        <PunkteBalken daten={punkteVerlauf(sessions, exercises, today, 12).map((w) => ({ label: formatShort(w.woche), punkte: w.punkte }))} />
+        <PunkteDiagramm sessions={sessions} exercises={exercises} />
         <PunkteLegende />
       </section>
 

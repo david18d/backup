@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Exercise, Session, Unit } from '../types';
 import { fingerWarnung, zielText } from './plan';
-import { nextUnit } from './rules';
 import { berechnePunkte, levelInfo, levelSchwelle, sessionPunkte } from './points';
 import { SEED_EXERCISES, SEED_UNITS } from '../seed';
 import { SEED_INTENSITAET } from '../seed-intensitaet';
@@ -54,14 +53,6 @@ describe('fingerWarnung', () => {
   });
   it('kein Hinweis nach 48 h', () => {
     expect(fingerWarnung(units, [s('2026-03-10T10:00:00Z'), s('2026-03-12T09:00:00Z', 'unit_a')], new Date('2026-03-12T11:00:00Z')).text).toBeNull();
-  });
-});
-
-describe('nextUnit', () => {
-  it('E gehört normal zur Rotation', () => {
-    const units = SEED_UNITS.map((u) => ({ ...u, vordefiniert: true })) as Unit[];
-    const done = ['unit_a', 'unit_b', 'unit_c', 'unit_d'].map((id, i) => ({ id, datum: `2026-01-0${i + 5}T10:00:00Z`, unitId: id, eintraege: [], dauer: 0 }) as Session);
-    expect(nextUnit(units, done)?.id).toBe('unit_e');
   });
 });
 

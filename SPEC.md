@@ -29,7 +29,7 @@ Achievements sollen sie motivieren. Die App darf **für die Nutzerin nie technis
    - Großer Zähler „47 Einheiten insgesamt“ (kann nur steigen, ist die Hauptzahl)
    - Wochenring „2 von 3 diese Woche“
    - Klein darunter: aktuelle Serie, beste Serie, verfügbare Joker
-   - Karte „Nächste Einheit: B – Kletterkraft“ mit Start-Button
+   - Schnellstart: bis zu fünf Favoriten (aufgefüllt mit oft gemachten Trainings) zum Wischen, ohne Vorgabe, was dran ist
    - Button „Schmerz heute eintragen“, falls für heute noch kein Eintrag existiert
    - Hinweis „Heute lieber Ruhetag?“, wenn die Tagesschmerzstufe ≥ schwelleRuhetag ist
 2. **Training** (aktive Session)

@@ -94,16 +94,18 @@ export function jokerAvailable(statuses: WeekStatus[], settings: Settings, today
   return Math.max(0, settings.jokerProMonat - used);
 }
 
-/** Feste Rotation A → B → A …; startet nach der zuletzt trainierten Rotations-Einheit. */
-export function nextUnit(units: Unit[], sessions: Session[]): Unit | undefined {
-  const rotation = units.filter((u) => u.inRotation).sort((a, b) => a.reihenfolge - b.reihenfolge);
-  if (rotation.length === 0) return undefined;
-  const last = [...sessions]
-    .sort((a, b) => b.datum.localeCompare(a.datum))
-    .find((s) => rotation.some((u) => u.id === s.unitId));
-  if (!last) return rotation[0];
-  const idx = rotation.findIndex((u) => u.id === last.unitId);
-  return rotation[(idx + 1) % rotation.length];
+/**
+ * Trainings zum schnellen Starten: Favoriten in ihrer Reihenfolge, aufgefüllt mit oft gemachten.
+ * Bei zu vielen Favoriten zählt, was am häufigsten gemacht wurde. Die App gibt keine Reihenfolge vor.
+ */
+export function schnellstart(units: Unit[], sessions: Session[], anzahl = 5): Unit[] {
+  const oft = new Map<string, number>();
+  for (const s of sessions) oft.set(s.unitId, (oft.get(s.unitId) ?? 0) + 1);
+  const zahl = (u: Unit) => oft.get(u.id) ?? 0;
+  const nachHaeufigkeit = (a: Unit, b: Unit) => zahl(b) - zahl(a) || a.reihenfolge - b.reihenfolge;
+  const favoriten = units.filter((u) => u.inRotation).sort(nachHaeufigkeit).slice(0, anzahl).sort((a, b) => a.reihenfolge - b.reihenfolge);
+  const weitere = units.filter((u) => !u.inRotation && zahl(u) > 0).sort(nachHaeufigkeit);
+  return [...favoriten, ...weitere].slice(0, anzahl);
 }
 
 /**

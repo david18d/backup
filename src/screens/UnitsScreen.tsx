@@ -109,7 +109,7 @@ function Katalog({ units, exercises, copy, createEmpty }: { units: Unit[]; exerc
       <div className="row chip-scroll" style={{ gap: 6 }}>
         {filterChips.map((g) => <button key={g.id} className="chip klein" aria-pressed={filter === g.id} onClick={() => setFilter(g.id)}>{g.name}</button>)}
       </div>
-      {filter === 'fav' && favs === 0 && <p className="muted" style={{ fontSize: 15, lineHeight: 1.45 }}>Noch keine Favoriten. Tipp unter „Alle“ auf den Stern – die App schlägt dir deine Favoriten dann abwechselnd vor.</p>}
+      {filter === 'fav' && favs === 0 && <p className="muted" style={{ fontSize: 15, lineHeight: 1.45 }}>Noch keine Favoriten. Tipp unter „Alle“ auf den Stern – dann findest du sie auch auf der Startseite.</p>}
       {abschnitte.filter((g) => g.liste.length > 0).map((g) => (
         <section key={g.id} className="stack" style={{ gap: 8 }}>
           {g.name && <span className="eyebrow">{g.name}</span>}

@@ -6,14 +6,14 @@ import { Icon } from '../components/Icon';
 import { Ring, painColors } from '../components/ui';
 import { LevelKarten } from '../components/Punkte';
 import { dayKey, daysBetween, formatLong, formatMinuten, formatShort, weekStart } from '../logic/dates';
-import { computeStreak, jokerAvailable, nextUnit, sessionDay, sessionsInWeek } from '../logic/rules';
+import { computeStreak, jokerAvailable, schnellstart, sessionDay, sessionsInWeek } from '../logic/rules';
 import { shareBackup } from '../logic/backup';
 import { refresh } from '../logic/engine';
 import { fingerWarnung } from '../logic/plan';
 import { fmtPunkte, gesamtPunkte, sessionPunkte, summe, wochenPunkte } from '../logic/points';
 import { clearDraft, freiesTraining, FREI, offenerDraft } from './training-draft';
 
-/** Start: zuerst das nächste (oder offene) Training und der Schmerz-Eintrag. Wie viel danach kommt, legt die Ansicht fest. */
+/** Start: zuerst ein offenes Training, der Schnellstart und der Schmerz-Eintrag. Wie viel danach kommt, legt die Ansicht fest. */
 export function StartScreen() {
   const app = useApp();
   const today = dayKey();
@@ -34,9 +34,8 @@ export function StartScreen() {
   const streak = computeStreak(weeks, reached);
   const beste = Math.max(stats?.besteSerie ?? 0, streak.beste);
   const joker = jokerAvailable(weeks, settings, today);
-  const next = nextUnit(units, sessions);
-  const uebungen = next ? next.items.filter((v) => !exercises.find((e) => e.id === v.exerciseId)?.pausiert).length : 0;
-  const finger = next?.fingerEinheit ? fingerWarnung(units, sessions).text : null;
+  const schnell = schnellstart(units, sessions);
+  const finger = fingerWarnung(units, sessions).text;
   const draft = offenerDraft();
   const offen = draft ? (draft.unitId === FREI ? freiesTraining() : units.find((u) => u.id === draft.unitId)) : undefined;
   const restSuggested = painToday && painToday.stufe >= settings.schwelleRuhetag;
@@ -58,7 +57,7 @@ export function StartScreen() {
     </div>
   );
 
-  const training = offen ? (
+  const offenKarte = offen && (
     <section className="card stack" aria-label="Offenes Training">
       <p className="eyebrow" style={{ color: 'var(--orange-dark)' }}>Noch offen</p>
       <h2 className="gross">{offen.name}</h2>
@@ -72,21 +71,33 @@ export function StartScreen() {
         <button className="btn ghost" style={{ marginBottom: -10 }} onClick={() => setVerwerfen(true)}>Verwerfen</button>
       )}
     </section>
-  ) : next ? (
-    <section className="card stack" aria-label="Nächstes Training">
-      <p className="eyebrow">Nächstes Training</p>
-      <div>
-        <h2 className="gross">{next.name}</h2>
-        <p className="small muted" style={{ marginTop: 4 }}>{uebungen} {uebungen === 1 ? 'Übung' : 'Übungen'}{next.dauerMin ? ` · ca. ${next.dauerMin} min` : ''}</p>
+  );
+
+  const schnellKarten = schnell.length > 0 ? (
+    <section className="stack" style={{ gap: 10 }} aria-label="Schnellstart">
+      <p className="eyebrow">Schnellstart</p>
+      <div className="wischen">
+        {schnell.map((u) => {
+          const anzahl = u.items.filter((v) => !exercises.find((e) => e.id === v.exerciseId)?.pausiert).length;
+          const zuletzt = sessions.filter((x) => x.unitId === u.id).map(sessionDay).sort().at(-1);
+          return (
+            <article key={u.id} className="card stack">
+              <div>
+                <h2 className="gross">{u.name}</h2>
+                <p className="small muted" style={{ marginTop: 4 }}>{anzahl} {anzahl === 1 ? 'Übung' : 'Übungen'}{u.dauerMin ? ` · ca. ${u.dauerMin} min` : ''}{zuletzt ? ` · zuletzt ${zuletzt === today ? 'heute' : formatShort(zuletzt)}` : ''}</p>
+              </div>
+              {u.fingerEinheit && finger && <p className="notice warn small">{finger}</p>}
+              <button className="btn" style={{ marginTop: 'auto' }} aria-label={`${u.name} starten`} onClick={() => app.push({ name: 'training', unitId: u.id })}>Los geht’s <Icon name="arrow" size={20} stroke={2.5} /></button>
+            </article>
+          );
+        })}
       </div>
-      {finger && <p className="notice warn">{finger}</p>}
-      <button className="btn" onClick={() => app.push({ name: 'training', unitId: next.id })}>Los geht’s <Icon name="arrow" size={20} stroke={2.5} /></button>
       {auswahl}
     </section>
   ) : (
     <section className="card stack">
       <h2 className="gross">Wähl deine Favoriten</h2>
-      <p className="muted" style={{ fontSize: 15, lineHeight: 1.45 }}>Markier Trainings mit dem Stern. Die App schlägt sie dir dann abwechselnd vor.</p>
+      <p className="muted" style={{ fontSize: 15, lineHeight: 1.45 }}>Markier Trainings mit dem Stern, dann findest du sie hier zum schnellen Starten.</p>
       {auswahl}
     </section>
   );
@@ -140,7 +151,8 @@ export function StartScreen() {
         </section>
       )}
 
-      {training}
+      {offenKarte}
+      {schnellKarten}
       {schmerz}
 
       {ansicht === 'fokus' ? (

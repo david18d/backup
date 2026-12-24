@@ -12,7 +12,7 @@ import { DESIGNS, FARBEN, zeigeAussehen } from '../logic/aussehen';
 import { V } from '../variant';
 
 const START_TEXT = {
-  fokus: 'Nur das nächste Training und dein Schmerz-Eintrag.',
+  fokus: 'Nur der Schnellstart und dein Schmerz-Eintrag.',
   kompakt: 'Dazu deine Woche und deine Level.',
   ausfuehrlich: 'Alles auf einen Blick, mit Gesamtzahl und letztem Training.'
 };

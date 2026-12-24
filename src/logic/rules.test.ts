@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { PainLog, Session, Settings, Unit, WeekStatus } from '../types';
+import type { PainLog, Session, Settings, WeekStatus } from '../types';
 import { addDays, weekStart } from './dates';
-import { computeStreak, entryScore, evaluateWeeks, formatScore, jokerAvailable, longestPainLogRun, nextUnit, pauseReason } from './rules';
+import { computeStreak, entryScore, evaluateWeeks, formatScore, jokerAvailable, longestPainLogRun, pauseReason, schnellstart } from './rules';
 
 const settings: Settings = {
   id: 'main',
@@ -82,19 +82,17 @@ describe('jokerAvailable', () => {
   });
 });
 
-describe('nextUnit', () => {
-  const units: Unit[] = [
-    { id: 'unit_a', name: 'A', vordefiniert: true, items: [], reihenfolge: 1, inRotation: true },
-    { id: 'unit_b', name: 'B', vordefiniert: true, items: [], reihenfolge: 2, inRotation: true },
-    { id: 'eigene', name: 'X', vordefiniert: false, items: [], reihenfolge: 3, inRotation: false }
-  ];
-  it('rotiert A → B → A', () => {
-    expect(nextUnit(units, [])?.id).toBe('unit_a');
-    expect(nextUnit(units, [session('2026-01-05', 'unit_a')])?.id).toBe('unit_b');
-    expect(nextUnit(units, [session('2026-01-05', 'unit_a'), session('2026-01-06', 'unit_b')])?.id).toBe('unit_a');
+describe('schnellstart', () => {
+  const u = (id: string, reihenfolge: number, inRotation = true) => ({ id, name: id, vordefiniert: true, items: [], reihenfolge, inRotation });
+  const ids = (units: ReturnType<typeof u>[], done: string[]) => schnellstart(units, done.map((id) => session('2026-01-05', id))).map((x) => x.id);
+  it('Favoriten bleiben in ihrer Reihenfolge, egal was zuletzt dran war', () => {
+    expect(ids([u('b', 2), u('a', 1)], ['a'])).toEqual(['a', 'b']);
   });
-  it('freie Einheiten außerhalb der Rotation stören nicht', () => {
-    expect(nextUnit(units, [session('2026-01-05', 'unit_a'), session('2026-01-06', 'eigene')])?.id).toBe('unit_b');
+  it('füllt mit oft gemachten Trainings auf, nie gemachte ohne Stern fehlen', () => {
+    expect(ids([u('a', 1), u('x', 2, false), u('y', 3, false), u('z', 4, false)], ['x', 'y', 'y'])).toEqual(['a', 'y', 'x']);
+  });
+  it('höchstens fünf: bei mehr Favoriten zählen die häufigsten', () => {
+    expect(ids([1, 2, 3, 4, 5, 6].map((n) => u(`f${n}`, n)), ['f6', 'f6', 'f5'])).toEqual(['f1', 'f2', 'f3', 'f5', 'f6']);
   });
 });
 

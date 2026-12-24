@@ -1,7 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db';
 import { Icon } from '../components/Icon';
-import { COMEBACK_EINHEITEN, COMEBACK_WOCHEN } from '../logic/achievements';
 import { V } from '../variant';
 
 const ACHIEVEMENTS = V.achievements;
@@ -9,47 +8,6 @@ import { buildContext } from '../logic/engine';
 import { entryScore, formatScore, hantelVon } from '../logic/rules';
 import { pbAchievementId } from '../logic/achievements';
 import { LevelKarten } from '../components/Punkte';
-
-const HOLDS = 20;
-const SHAPES = ['50% 40% 60% 45%', '45% 60% 40% 55%', '60% 45% 50% 40%', '40% 55% 45% 60%'];
-
-function Route({ einheiten, wochen }: { einheiten: number; wochen: number }) {
-  const perHold = COMEBACK_EINHEITEN / HOLDS;
-  const reached = Math.min(HOLDS, Math.floor(einheiten / perHold));
-  const toNext = reached >= HOLDS ? 0 : perHold - (einheiten % perHold);
-  const holds = Array.from({ length: HOLDS }, (_, i) => {
-    const s = 16 + ((i * 7) % 9);
-    return { left: `calc(${50 + 38 * Math.sin(i * 1.15)}% - ${s / 2}px)`, top: 204 - i * 7.9 - s / 2, s, r: SHAPES[i % 4], state: i < reached ? 'on' : i === reached ? 'next' : 'off' };
-  });
-  const me = reached > 0 ? holds[reached - 1] : null;
-  return (
-    <section className="card stack" style={{ background: 'var(--ink)', color: '#fff', borderRadius: 28, gap: 12 }}>
-      <div className="spread">
-        <h2 style={{ fontSize: 19 }}>Deine Comeback-Route</h2>
-        <span style={{ color: '#F5C7A3', fontWeight: 600, fontSize: 14 }}>{Math.min(einheiten, COMEBACK_EINHEITEN)} / {COMEBACK_EINHEITEN}</span>
-      </div>
-      <div role="img" aria-label={`${reached} von ${HOLDS} Griffen erreicht`} style={{ position: 'relative', height: 216, borderRadius: 18, background: '#3A2A1F', overflow: 'hidden' }}>
-        <div className="row" style={{ position: 'absolute', left: '50%', top: 8, transform: 'translateX(-50%)', whiteSpace: 'nowrap', gap: 6, padding: '5px 10px', borderRadius: 12, background: 'var(--cream)', color: 'var(--ink)', fontSize: 12, fontWeight: 700 }}>
-          <Icon name="mountain" size={14} stroke={2.5} /> Bereit fürs Bouldern
-        </div>
-        {holds.map((h, i) => (
-          <span key={i} style={{
-            position: 'absolute', left: h.left, top: h.top, width: h.s, height: h.s, borderRadius: h.r, boxSizing: 'border-box',
-            background: h.state === 'on' ? '#E2550B' : h.state === 'next' ? 'transparent' : '#5A4535',
-            border: `2px solid ${h.state === 'on' ? '#F5A46E' : h.state === 'next' ? '#F5C7A3' : '#5A4535'}`
-          }} />
-        ))}
-        {me && (
-          <span style={{ position: 'absolute', left: `calc(${me.left.slice(5, -1)} + ${me.s + 6}px)`, top: me.top - 2, padding: '3px 8px', borderRadius: 10, background: '#fff', color: 'var(--ink)', fontSize: 12, fontWeight: 800 }}>Du</span>
-        )}
-      </div>
-      <p style={{ fontSize: 14, color: '#E8D9CB', lineHeight: 1.45 }}>
-        Jeder Griff steht für {perHold} Trainings.{' '}
-        {toNext > 0 ? `Noch ${toNext} bis zum nächsten.` : 'Oben angekommen!'} Woche {Math.min(wochen, COMEBACK_WOCHEN)} von {COMEBACK_WOCHEN}.
-      </p>
-    </section>
-  );
-}
 
 export function AchievementsScreen() {
   const data = useLiveQuery(async () => {
@@ -78,7 +36,6 @@ export function AchievementsScreen() {
     <div className="screen">
       <h1>Erfolge</h1>
       <LevelKarten gesamt={ctx.punkte} />
-      {V.id === 'backup' && <Route einheiten={ctx.einheitenGesamt} wochen={ctx.wochenSeitStart} />}
 
       <div className="spread">
         <h2>Abzeichen</h2>

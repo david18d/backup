@@ -14,6 +14,14 @@ export type Ort = [x: number, hoehe: number];
 /** Ein Wert für alle Haltungen oder einer je Haltung */
 type JeHaltung<T> = T[];
 
+export interface Last { an: Gelenk; unter?: JeHaltung<number>; r?: number }
+export type Ball = [x: number, hoehe: number, r: number];
+export type Art = 'koerper' | 'glied' | 'hinten' | 'band' | 'geraet';
+export interface Zeichnung {
+  striche: { art: Art; orte: JeHaltung<Ort[]> }[];
+  kreise?: { art: Art; r: number; orte: JeHaltung<Ort> }[];
+}
+
 export interface Animation {
   haltungen: Haltung[];
   /** Dieser Punkt liegt an einem festen Ort, alles andere hängt daran */
@@ -41,7 +49,20 @@ export interface Animation {
   griffe?: Ort[];
   /** Bänder und Seile */
   seile?: [Gelenk | Ort, Gelenk | Ort][];
-  gewicht?: { an: Gelenk; unter?: number };
+  /** Gewicht an einem Gelenk, `unter` = hängt so weit darunter, r = Radius (Langhantelscheibe) */
+  gewicht?: Last | Last[];
+  /** Rücken rund (positiv) oder im Hohlkreuz */
+  rundung?: JeHaltung<number>;
+  /** Winkel immer auf dem kurzen Weg, für volle Kreise */
+  kreis?: boolean;
+  /** Ball, Rolle, Rad */
+  ball?: Ball | Ball[];
+  /** Kein Boden, weil man von oben schaut */
+  vonOben?: boolean;
+  /** Kurzer Satz unter dem Bild, z. B. aus welcher Richtung man schaut */
+  hinweis?: string;
+  /** Freie Zeichnung statt der Figur, z. B. eine Hand */
+  zeichnung?: Zeichnung;
 }
 
 export interface Punkt { x: number; y: number }
@@ -65,8 +86,8 @@ function beuge(von: Punkt, nach: Punkt, l: number, knick: number): [Punkt, Punkt
   return [weiter(von, grad + (knick * Math.acos(weg / (2 * l)) * 180) / Math.PI, l), weiter(von, grad, weg)];
 }
 
-/** Figur nach `sekunden`: weich zur nächsten Haltung, kurz halten, nach der letzten von vorn. */
-export function figurBei(a: Animation, sekunden: number): Figur {
+/** Rechnet Werte je Haltung in den Wert zu einem Zeitpunkt um. */
+function zeitpunkt(a: Animation, sekunden: number) {
   const [bewegen, halten] = tempo(a);
   const n = a.haltungen.length;
   const t = sekunden / (bewegen + halten);
@@ -74,9 +95,30 @@ export function figurBei(a: Animation, sekunden: number): Figur {
   const p = Math.min(1, ((t % 1) * (bewegen + halten)) / bewegen);
   // Ohne Halten (Gehen) gleichmäßig, sonst weich anfahren und abbremsen
   const s = halten ? p * p * (3 - 2 * p) : p;
-  const zahl = (w: JeHaltung<number>) => { const von = w[i % w.length], nach = w[((i + 1) % n) % w.length]; return von + (nach - von) * s; };
+  const zahl = (w: JeHaltung<number>, kreis = false) => {
+    const von = w[i % w.length], nach = w[((i + 1) % n) % w.length];
+    const weg = kreis ? ((nach - von + 540) % 360) - 180 : nach - von;
+    return von + weg * s;
+  };
   const punkt = (w: JeHaltung<Ort>): Punkt => ort([zahl(w.map((o) => o[0])), zahl(w.map((o) => o[1]))]);
-  const h = a.haltungen[0].map((_, k) => zahl(a.haltungen.map((x) => x[k])));
+  return { zahl, punkt };
+}
+
+/** Zusatzwerte zu einem Zeitpunkt: runder Rücken, hängende Gewichte und freie Zeichnung. */
+export function beiwerkBei(a: Animation, sekunden: number) {
+  const { zahl, punkt } = zeitpunkt(a, sekunden);
+  return {
+    rundung: zahl(a.rundung ?? [0]),
+    lasten: (a.gewicht ? [a.gewicht].flat() : []).map((g) => ({ an: g.an, r: g.r ?? 8, unter: zahl(g.unter ?? [0]) })),
+    striche: (a.zeichnung?.striche ?? []).map((x) => ({ art: x.art, punkte: x.orte[0].map((_, k) => punkt(x.orte.map((o) => o[k]))) })),
+    kreise: (a.zeichnung?.kreise ?? []).map((x) => ({ art: x.art, r: x.r, punkt: punkt(x.orte) }))
+  };
+}
+
+/** Figur nach `sekunden`: weich zur nächsten Haltung, kurz halten, nach der letzten von vorn. */
+export function figurBei(a: Animation, sekunden: number): Figur {
+  const { zahl, punkt } = zeitpunkt(a, sekunden);
+  const h = a.haltungen[0].map((_, k) => zahl(a.haltungen.map((x) => x[k]), a.kreis));
 
   // Erst mit der Hüfte bei 0 zeichnen und an den Anker schieben, danach feste Hände und Füße
   const baue = (huefte: Punkt, fest: boolean): Figur => {

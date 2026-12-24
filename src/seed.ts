@@ -170,7 +170,7 @@ const halten = (wdh: number, sek: number, pause = 5): Partial<UnitItem> => ({ zi
 
 export const SEED_UNITS: Omit<Unit, 'vordefiniert'>[] = [
   {
-    id: 'unit_a', name: 'A – Rücken-Basis', reihenfolge: 1, inRotation: true, abschluss: 'C1', dauerMin: 35,
+    id: 'unit_a', name: 'Rücken-Basis', reihenfolge: 1, inRotation: true, abschluss: 'C1', dauerMin: 35,
     items: [
       { exerciseId: 'mcgill_curl_up', saetze: 4, ...halten(5, 10) },
       { exerciseId: 'side_plank', saetze: 4, jeSeite: true, ...halten(4, 10) },
@@ -180,7 +180,7 @@ export const SEED_UNITS: Omit<Unit, 'vordefiniert'>[] = [
     ]
   },
   {
-    id: 'unit_b', name: 'B – Zug & Schulter', reihenfolge: 2, inRotation: true, abschluss: 'C2', dauerMin: 35,
+    id: 'unit_b', name: 'Zug & Schulter', reihenfolge: 2, inRotation: true, abschluss: 'C2', dauerMin: 35,
     hinweis: 'Schultern und Finger vorher gut aufwärmen.',
     items: [
       { exerciseId: 'ring_rows', saetze: 4, zielWdh: 8 },
@@ -191,7 +191,7 @@ export const SEED_UNITS: Omit<Unit, 'vordefiniert'>[] = [
     ]
   },
   {
-    id: 'unit_c', name: 'C – Finger & Unterarm', reihenfolge: 3, inRotation: true, abschluss: 'C2', dauerMin: 35, fingerEinheit: true,
+    id: 'unit_c', name: 'Finger & Unterarm', reihenfolge: 3, inRotation: true, abschluss: 'C2', dauerMin: 35, fingerEinheit: true,
     hinweis: 'Schultern und Finger vorher gut aufwärmen. Höchstens 2× pro Woche, mindestens 48 h zwischen zwei Finger-Trainings.',
     items: [
       { exerciseId: 'hangboard_frei', saetze: 4, zielSekunden: 10, satzPauseSekunden: 120 },
@@ -202,7 +202,7 @@ export const SEED_UNITS: Omit<Unit, 'vordefiniert'>[] = [
     ]
   },
   {
-    id: 'unit_d', name: 'D – Beine & Hüfte', reihenfolge: 4, inRotation: true, abschluss: 'C1', dauerMin: 35,
+    id: 'unit_d', name: 'Beine & Hüfte', reihenfolge: 4, inRotation: true, abschluss: 'C1', dauerMin: 35,
     items: [
       { exerciseId: 'goblet_squat_bank', saetze: 4, zielWdh: 10, zielGewicht: 8 },
       { exerciseId: 'glute_bridge_einbeinig', saetze: 4, zielWdh: 8, jeSeite: true },
@@ -212,7 +212,7 @@ export const SEED_UNITS: Omit<Unit, 'vordefiniert'>[] = [
     ]
   },
   {
-    id: 'unit_e', name: 'E – Seilklettern Toprope', reihenfolge: 5, inRotation: true, abschluss: 'C2', dauerMin: 60, keinZirkel: true,
+    id: 'unit_e', name: 'Seilklettern Toprope', reihenfolge: 5, inRotation: true, abschluss: 'C2', dauerMin: 60, keinZirkel: true,
     hinweis: 'Selbst gut aufwärmen. 6–10 leichte Routen, senkrecht oder Platte, deutlich unter deinem Niveau.',
     items: [{ exerciseId: 'toprope_route', saetze: 0, zielHinweis: '6–10 Routen' }]
   }

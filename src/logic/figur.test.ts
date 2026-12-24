@@ -15,12 +15,12 @@ const RUHT: Record<string, Gelenk[]> = {
 describe('Animationen', () => {
   for (const [id, a] of Object.entries(ANIMATIONEN)) {
     it(`${id}: im Bild, nichts im Boden, Auflage rutscht nicht`, () => {
-      expect(BACKUP.exercises.some((e) => e.id === id)).toBe(true);
+      if (a.zeichnung) return;
       const start = figurBei(a, 0);
       for (let t = 0; t < rundeSekunden(a); t += 0.1) {
         const f = figurBei(a, t);
         for (const [k, p] of Object.entries(f)) {
-          expect(p.y, k).toBeLessThanOrEqual(BODEN - 1.5);
+          if (!a.vonOben) expect(p.y, k).toBeLessThanOrEqual(BODEN - 1.5);
           expect(p.y, k).toBeGreaterThan((a.oben ?? OBEN) + (k === 'kopf' ? 8 : 3));
           expect(p.x, k).toBeGreaterThan((a.ausschnitt?.[0] ?? 0) + 5);
           expect(p.x, k).toBeLessThan(a.ausschnitt ? a.ausschnitt[0] + a.ausschnitt[1] - 5 : 195);
@@ -39,10 +39,10 @@ describe('Animationen', () => {
       });
     });
   }
-  it('alle Übungen der Trainings A bis E sind animiert', () => {
-    const ids = BACKUP.units.filter((u) => /^unit_[a-e]$/.test(u.id)).flatMap((u) => u.items.map((i) => i.exerciseId));
-    expect(ids.length).toBeGreaterThan(15);
+  it('jede Übung ist animiert, jede Animation gehört zu einer Übung', () => {
+    const ids = BACKUP.exercises.map((e) => e.id);
     expect(ids.filter((id) => !ANIMATIONEN[id])).toEqual([]);
+    expect(Object.keys(ANIMATIONEN).filter((id) => !ids.includes(id))).toEqual([]);
   });
   it('läuft ohne Sprung wieder von vorn', () => {
     for (const a of Object.values(ANIMATIONEN)) {

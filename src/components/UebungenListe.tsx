@@ -1,3 +1,4 @@
+import { Uebungsfigur } from './Uebungsfigur';
 import { useState } from 'react';
 import { Icon } from './Icon';
 import { zielText } from '../logic/plan';
@@ -21,6 +22,7 @@ export function UebungenListe({ unit, exercises }: { unit: Unit; exercises: Exer
               <span style={{ color: 'var(--soft)', display: 'flex', transform: auf ? 'rotate(-90deg)' : 'rotate(90deg)', transition: 'transform .15s' }}><Icon name="chevron" size={14} /></span>
             </span>
             <span className="small muted">{zielText(it, ex)} · {V.kategorieName(ex.kategorie)}</span>
+            {auf && <Uebungsfigur id={ex.id} name={ex.name} />}
             {auf && <p style={{ fontSize: 14, lineHeight: 1.5, marginTop: 4 }}>{ex.beschreibung || 'Keine Beschreibung.'}</p>}
           </div>
         );

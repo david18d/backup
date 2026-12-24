@@ -21,6 +21,7 @@ Die Schwester-App LOCKED liegt in `david18d/trainingsApp`. Beide haben denselben
 - `src/logic/`: Regeln ohne Oberfläche (Punkte, Level, Wochen, Serie, Pausieren, Zeitfenster).
 - `src/seed.ts`, `src/seed-library.ts`: eigene Übungen und Trainings. `src/katalog/`: aus LOCKED übernommene Übungen und Trainings.
 - Reiter: Start, Trainings, Übungen, Verlauf (mit Fortschritt, Schmerz, Erfolge), Einstellungen.
+- `src/animationen.ts`: Haltungen der Strichfigur je Übung (nur Winkel), gezeichnet in `src/logic/figur.ts`.
 - `src/logic/aussehen.ts`: Design und Farbe. Die Farbwerte stehen in `src/styles.css`, deshalb im Code nur CSS-Variablen nutzen und Neues auch in „Dunkel“ prüfen.
 - `src/variants/backup.ts`: Einstellungen der App (Punkte-Arten, Erfolge, Texte).
 - `src/db.ts`: Datenbank, Vorlagen anlegen und aktualisieren.

@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useApp } from '../app-context';
 import { db, loescheUebung, newId } from '../db';
 import { Icon } from '../components/Icon';
+import { Uebungsfigur } from '../components/Uebungsfigur';
 import { ExerciseList } from '../components/ExerciseList';
 import { IntensitaetBalken, IntensitaetWahl } from '../components/Intensitaet';
 import { KategorieText } from '../components/Punkte';
@@ -109,6 +110,7 @@ export function ExerciseEditScreen({ id }: { id?: string }) {
             <KategorieText kategorie={form.kategorie} />
             <IntensitaetBalken wert={form.intensitaet} text />
           </div>
+          <Uebungsfigur id={form.id} name={form.name} />
           <p style={{ fontSize: 16, lineHeight: 1.55 }}>{form.beschreibung}</p>
           {fortschritt}
           <details className="card klapp">

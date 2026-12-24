@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useApp } from '../app-context';
 import { db, newId, withDefaults } from '../db';
 import { Icon } from '../components/Icon';
+import { Uebungsfigur } from '../components/Uebungsfigur';
 import { IntensitaetBalken } from '../components/Intensitaet';
 import { NumField, PainSlider, Ring, Segmente } from '../components/ui';
 import { beepDone, beepGo, beepRest, beepTick, unlockAudio } from '../components/sound';
@@ -604,6 +605,7 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
         </span>
         <h1 style={{ marginTop: 8, fontSize: 32 }}>{ex.name}</h1>
         <p className="muted" style={{ fontSize: 16, fontWeight: 600, marginTop: 4 }}>{zielText(variant, ex)}</p>
+        <Uebungsfigur key={ex.id} id={ex.id} name={ex.name} />
         {ex.beschreibung && <details style={{ marginTop: 6 }}>
           <summary className="muted" style={{ fontSize: 15, cursor: 'pointer', minHeight: 32 }}>So geht’s</summary>
           <p style={{ fontSize: 15, lineHeight: 1.5, marginTop: 6 }}>{ex.beschreibung}</p>
@@ -793,6 +795,7 @@ function StartView({ unit, units, sessions, exById, activeIdx, onStart }: {
                     {zielText(v, ex)}{ex ? ` · ${V.kategorieName(ex.kategorie)}` : ''}
                     {ex && <IntensitaetBalken wert={ex.intensitaet} />}
                   </span>
+                  {auf && <Uebungsfigur id={ex.id} name={ex.name} />}
                   {auf && <p style={{ fontSize: 15, lineHeight: 1.5, marginTop: 6 }}>{ex.beschreibung}</p>}
                 </div>
               );

@@ -6,20 +6,14 @@ import { Icon } from '../components/Icon';
 import { ScreenHeader } from '../components/ui';
 import { PunkteDiagramm } from '../components/Punkte';
 import { dayKey, weekStart } from '../logic/dates';
-import { berechnePunkte, fmtPunkte, gesamtPunkte, levelInfo, PUNKTE_FARBE, PUNKTE_HELL, PUNKTE_ICON, PUNKTE_NAME, summe, wochenPunkte } from '../logic/points';
+import { fmtPunkte, gesamtPunkte, levelInfo, PUNKTE_FARBE, PUNKTE_HELL, PUNKTE_ICON, PUNKTE_NAME, planPunkte, summe, wochenPunkte } from '../logic/points';
 import { formatTestWert, testVerlauf } from '../logic/tests';
 import { GRUPPEN } from '../variants/backup';
 import { V } from '../variant';
-import type { Exercise, Unit } from '../types';
 import { Sparkline } from './TestsScreen';
 import { UebungenListe } from '../components/UebungenListe';
 
 const GRUPPEN_NAME: Record<string, string> = Object.fromEntries(GRUPPEN.map((g) => [g.id, g.name]));
-
-/** Punkte, die ein Training höchstens bringt (alle Sätze erledigt). */
-function unitPunkte(u: Unit, exercises: Exercise[]) {
-  return berechnePunkte(u.items.map((i) => ({ exerciseId: i.exerciseId, schmerzVeraenderung: 'gleich' as const, saetze: Array.from({ length: i.saetze }, () => ({})) })), exercises);
-}
 
 /** LOCKED: eine Kategorie im Detail – Level, Verlauf, passende Tests und Trainings. */
 export function KategorieScreen({ art }: { art: string }) {
@@ -44,7 +38,7 @@ export function KategorieScreen({ art }: { art: string }) {
   const trainings = units
     .filter((u) => u.items.length > 0)
     .map((u) => {
-      const p = unitPunkte(u, exercises);
+      const p = planPunkte(u.items, exercises);
       return { u, p: p[art] ?? 0, anteil: (p[art] ?? 0) / Math.max(1, summe(p)) };
     })
     .filter((t) => t.p > 0)

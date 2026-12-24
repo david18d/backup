@@ -1,6 +1,6 @@
 import { INTENSITAET_NAME, type Intensitaet } from '../types';
 
-export const INTENSITAET_FARBE: Record<Intensitaet, string> = { 1: '#3E8E41', 2: '#6FA136', 3: '#D99A0B', 4: '#E2550B', 5: '#B42318' };
+export const INTENSITAET_FARBE: Record<Intensitaet, string> = { 1: 'var(--i1)', 2: 'var(--i2)', 3: 'var(--i3)', 4: 'var(--i4)', 5: 'var(--i5)' };
 
 /** Fünf kleine Balken, gefüllt bis zur Intensität. */
 export function IntensitaetBalken({ wert, text = false }: { wert: Intensitaet | undefined; text?: boolean }) {

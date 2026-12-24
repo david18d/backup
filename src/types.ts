@@ -112,8 +112,10 @@ export interface Session {
   /** ISO-Zeitpunkt des Abschlusses */
   datum: string;
   unitId: string;
-  /** Name des Trainings, falls es inzwischen gelöscht wurde */
+  /** Name des Trainings, falls es inzwischen gelöscht wurde oder ein freies war */
   unitName?: string;
+  /** Enthielt harte Finger-Übungen (für den Hinweis auf 48 h Pause) */
+  finger?: boolean;
   eintraege: SessionEintrag[];
   /** Sekunden */
   dauer: number;
@@ -143,6 +145,10 @@ export interface Achievement {
   freigeschaltetAm: string;
 }
 
+export type StartAnsicht = 'fokus' | 'kompakt' | 'ausfuehrlich';
+export type Design = 'warm' | 'schlicht' | 'dunkel' | 'auto';
+export type Farbe = 'orange' | 'gruen' | 'blau' | 'violett' | 'beere';
+
 export interface Settings {
   id: 'main';
   wochenziel: number;
@@ -158,6 +164,11 @@ export interface Settings {
   physioSchritteZeigen: boolean;
   /** Körpergewicht in kg (für Tests in % Körpergewicht) */
   koerpergewicht?: number;
+  /** Aufbau der Startseite; fehlt er, gilt „kompakt“ */
+  startAnsicht?: StartAnsicht;
+  /** Aussehen; fehlt es, gilt Warm und Orange */
+  design?: Design;
+  farbe?: Farbe;
 }
 
 export interface WeekStatus {

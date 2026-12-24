@@ -1,4 +1,4 @@
-import type { Gefuehl, ParamWert, SchmerzVeraenderung, SessionEintrag } from '../types';
+import type { Gefuehl, ParamWert, SchmerzVeraenderung, SessionEintrag, Unit, UnitItem } from '../types';
 import { V } from '../variant';
 
 export interface DraftSet {
@@ -16,6 +16,8 @@ export interface DraftEntry {
   schmerzWert?: number;
   gefuehl?: Gefuehl;
   skipped?: boolean;
+  /** Aus dem Training genommen */
+  entfernt?: boolean;
   /** Werte, die einmal pro Übung gelten */
   werte?: Record<string, ParamWert>;
 }
@@ -23,12 +25,15 @@ export interface DraftEntry {
 export interface Draft {
   unitId: string;
   startedAt: number;
-  /** Index in unit.items */
+  /** Übungen dieses Trainings; im Training veränderbar. Fehlt nur bei Ständen aus älteren Versionen. */
+  items?: UnitItem[];
+  /** Index in items */
   current: number;
   /** Zirkel: aktuelle Runde (Satz-Index), 0-basiert */
   round: number;
   mode: 'normal' | 'zirkel';
-  phase: 'start' | 'sets' | 'feedback' | 'abschluss' | 'summary';
+  /** weiter = alles erledigt, nächste Übung wählen oder beenden */
+  phase: 'start' | 'sets' | 'feedback' | 'weiter' | 'abschluss' | 'summary';
   entries: Record<number, DraftEntry>;
   abschluss?: Record<string, boolean>;
   /** Weitertrainieren: ein schon gespeichertes Training wird ergänzt statt neu angelegt */
@@ -63,3 +68,13 @@ export function saveDraft(d: Draft): void {
 export function clearDraft(): void {
   localStorage.removeItem(KEY);
 }
+
+/** Begonnenes, noch nicht abgeschlossenes Training. */
+export function offenerDraft(): Draft | null {
+  const d = loadDraft();
+  return d && d.phase !== 'start' && d.phase !== 'summary' && Object.keys(d.entries).length > 0 ? d : null;
+}
+
+/** Freies Training: leer beginnen, Übungen unterwegs dazunehmen. */
+export const FREI = 'frei';
+export const freiesTraining = (items: UnitItem[] = []): Unit => ({ id: FREI, name: 'Freies Training', vordefiniert: false, items, reihenfolge: 0, inRotation: false });

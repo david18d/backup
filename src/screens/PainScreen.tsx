@@ -3,9 +3,9 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useApp } from '../app-context';
 import { db } from '../db';
 import { Icon } from '../components/Icon';
-import { EmergencyNotice, PainSlider, ScreenHeader, painColors } from '../components/ui';
+import { EmergencyNotice, LineChart, PainSlider, ScreenHeader, Segmente, painColors } from '../components/ui';
 import { ORT_NAME, type Ort, type PainLog } from '../types';
-import { dayKey, formatLong } from '../logic/dates';
+import { addDays, dayKey, formatLong, formatShort } from '../logic/dates';
 import { refresh } from '../logic/engine';
 
 const ORTE: Ort[] = ['unterer_ruecken', 'gesaess', 'bein_links', 'bein_rechts'];
@@ -74,34 +74,43 @@ export function PainScreen({ datum }: { datum: string }) {
   );
 }
 
-export function PainDiaryScreen() {
+/** Schmerzverlauf und alle Einträge (Bereich im Verlauf). */
+export function SchmerzTagebuch() {
   const app = useApp();
+  const [range, setRange] = useState<'30' | '90'>('30');
   const logs = useLiveQuery(() => db.painLogs.orderBy('datum').reverse().toArray(), []);
+  if (!logs) return null;
   const today = dayKey();
-  const hasToday = logs?.some((l) => l.datum === today);
+  const from = addDays(today, -Number(range) + 1);
+  const punkte = [...logs].reverse().filter((p) => p.datum >= from).map((p) => ({ label: formatShort(p.datum), value: p.stufe, color: painColors(p.stufe).solid }));
 
   return (
-    <div className="screen">
-      <ScreenHeader title="Schmerztagebuch" onBack={app.pop} />
+    <>
       <EmergencyNotice />
-      {!hasToday && (
+      {!logs.some((l) => l.datum === today) && (
         <button className="btn" onClick={() => app.push({ name: 'pain', datum: today })}>Schmerz heute eintragen</button>
       )}
-      {logs && logs.length === 0 && <p className="muted">Noch keine Einträge. Ein Eintrag dauert nur ein paar Sekunden.</p>}
-      <div className="stack" style={{ gap: 8 }}>
-        {logs?.map((l) => (
-          <button key={l.datum} className="link-row" onClick={() => app.push({ name: 'pain', datum: l.datum })}>
-            <span className="pain-bubble" style={{ width: 40, height: 40, fontSize: 19, borderWidth: 2, background: painColors(l.stufe).bg, borderColor: painColors(l.stufe).border }}>{l.stufe}</span>
-            <span className="grow">
-              <span style={{ display: 'block' }}>{l.datum === today ? 'Heute' : formatLong(l.datum)}</span>
-              <span className="small muted" style={{ fontWeight: 500 }}>
-                {[...l.orte.map((o) => ORT_NAME[o]), l.ausstrahlung ? 'zieht ins Bein' : '', l.taubheitKribbeln ? 'Taub/Kribbeln' : '', l.ruhetag ? 'Ruhetag' : ''].filter(Boolean).join(' · ') || 'keine Details'}
+      <section className="card stack">
+        <h2>Schmerzverlauf</h2>
+        <Segmente label="Zeitraum" wert={range} onChange={setRange} optionen={[{ id: '30', name: '30 Tage' }, { id: '90', name: '90 Tage' }]} />
+        <LineChart points={punkte} max={10} emptyText="Noch keine Einträge in diesem Zeitraum." color="var(--soft)" />
+      </section>
+      {logs.length === 0 ? <p className="muted">Noch keine Einträge. Ein Eintrag dauert nur ein paar Sekunden.</p> : (
+        <div className="card liste">
+          {logs.map((l) => (
+            <button key={l.datum} className="zeile" onClick={() => app.push({ name: 'pain', datum: l.datum })}>
+              <span className="pain-bubble" style={{ width: 40, height: 40, fontSize: 19, borderWidth: 2, background: painColors(l.stufe).bg, borderColor: painColors(l.stufe).border }}>{l.stufe}</span>
+              <span className="grow">
+                <span className="titel">{l.datum === today ? 'Heute' : formatLong(l.datum)}</span>
+                <span className="small muted">
+                  {[...l.orte.map((o) => ORT_NAME[o]), l.ausstrahlung ? 'zieht ins Bein' : '', l.taubheitKribbeln ? 'Taub/Kribbeln' : '', l.ruhetag ? 'Ruhetag' : ''].filter(Boolean).join(' · ') || 'keine Details'}
+                </span>
               </span>
-            </span>
-            <span style={{ color: 'var(--soft)' }}><Icon name="edit" size={20} /></span>
-          </button>
-        ))}
-      </div>
-    </div>
+              <Icon name="edit" size={18} />
+            </button>
+          ))}
+        </div>
+      )}
+    </>
   );
 }

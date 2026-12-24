@@ -1,6 +1,6 @@
 // Punkte: 1 Punkt pro erledigtem Satz, je nach Kategorie der Übung
 // für die Punkte-Arten der App (BackUp: Gesundheit/Bouldern, LOCKED: Finger, Zug, …).
-import type { Exercise, Kategorie, Punkte, Session, SessionEintrag } from '../types';
+import type { Exercise, Kategorie, Punkte, Session, SessionEintrag, UnitItem } from '../types';
 import { V, type PunkteArtDef } from '../variant';
 import { sessionDay } from './rules';
 import { weekStart } from './dates';
@@ -39,6 +39,11 @@ export function eintragPunkte(e: SessionEintrag, ex: Exercise | undefined): Punk
 
 export function berechnePunkte(eintraege: SessionEintrag[], exercises: Exercise[]): Punkte {
   return eintraege.reduce((sum, e) => add(sum, eintragPunkte(e, exercises.find((x) => x.id === e.exerciseId))), NULL_PUNKTE);
+}
+
+/** Punkte, die ein Training höchstens bringt (alle Sätze erledigt). */
+export function planPunkte(items: UnitItem[], exercises: Exercise[]): Punkte {
+  return berechnePunkte(items.map((i) => ({ exerciseId: i.exerciseId, schmerzVeraenderung: 'gleich', saetze: Array.from({ length: i.saetze }, () => ({})) })), exercises);
 }
 
 /** Gespeicherte Punkte, für ältere Trainings nachberechnet. */

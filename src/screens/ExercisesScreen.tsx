@@ -4,11 +4,14 @@ import { useApp } from '../app-context';
 import { db, loescheUebung, newId } from '../db';
 import { Icon } from '../components/Icon';
 import { ExerciseList } from '../components/ExerciseList';
-import { IntensitaetWahl } from '../components/Intensitaet';
+import { IntensitaetBalken, IntensitaetWahl } from '../components/Intensitaet';
+import { KategorieText } from '../components/Punkte';
+import { KategorieKnoepfe, MESSARTEN } from '../components/UebungWahl';
+import { bestwerte, UebungsFortschritt } from '../components/UebungsFortschritt';
 import { ScreenHeader, Switch } from '../components/ui';
 import { PARAM_KATALOG, mainParamIds, paramsOf } from '../logic/params';
 import { MESSART_NAME, type Exercise, type Kategorie, type Messart, type ParamDef } from '../types';
-import { kategorieTeile, V } from '../variant';
+import { V } from '../variant';
 
 export function ExercisesScreen() {
   const app = useApp();
@@ -23,27 +26,29 @@ export function ExercisesScreen() {
 
   return (
     <div className="screen">
-      <ScreenHeader title="Übungen" onBack={app.pop} />
-
+      <div className="spread">
+        <h1>Übungen</h1>
+        <button className="btn small secondary" aria-label="Eigene Übung anlegen" onClick={() => app.push({ name: 'exerciseEdit' })}><Icon name="plus" size={18} /> Neu</button>
+      </div>
       {paused.length > 0 && (
-        <section className="stack">
-          <h2>Pausiert</h2>
-          {paused.map((e) => (
-            <div key={e.id} className="card stack" style={{ gap: 10, background: 'var(--card-soft)' }}>
-              <div>
-                <h3>{e.name}</h3>
-                <p className="small muted" style={{ marginTop: 4, lineHeight: 1.4 }}>Pausiert: {e.pausiertGrund ?? 'von dir pausiert'}. Kein Problem – deine Gesundheit geht vor.</p>
+        <section className="stack" style={{ gap: 8 }}>
+          <span className="eyebrow">Pausiert</span>
+          <div className="card liste">
+            {paused.map((e) => (
+              <div key={e.id} className="zeile">
+                <span className="grow">
+                  <span className="titel">{e.name}</span>
+                  <span className="small muted">{e.pausiertGrund ?? 'von dir pausiert'}</span>
+                </span>
+                <button className="btn small secondary" onClick={() => reactivate(e)}>Aktivieren</button>
               </div>
-              <button className="btn small secondary" style={{ width: '100%' }} onClick={() => reactivate(e)}>Wieder aktivieren</button>
-            </div>
-          ))}
+            ))}
+          </div>
+          <p className="small muted">Kein Problem – deine Gesundheit geht vor.</p>
         </section>
       )}
-
-      <button className="btn secondary" onClick={() => app.push({ name: 'exerciseEdit' })}><Icon name="plus" size={20} /> Eigene Übung anlegen</button>
-
       <ExerciseList exercises={exercises} onPick={(e) => app.push({ name: 'exerciseEdit', id: e.id })}
-        hint={(e) => `${e.pausiert ? 'pausiert' : ''}${!e.vordefiniert ? `${e.pausiert ? ' · ' : ''}eigene` : ''}`} />
+        hint={(e) => [e.pausiert ? 'pausiert' : '', e.vordefiniert ? '' : 'eigene'].filter(Boolean).join(' · ')} />
     </div>
   );
 }
@@ -51,6 +56,7 @@ export function ExercisesScreen() {
 export function ExerciseEditScreen({ id }: { id?: string }) {
   const app = useApp();
   const existing = useLiveQuery(async (): Promise<Exercise | null> => (id ? (await db.exercises.get(id)) ?? null : null), [id]);
+  const trainiert = useLiveQuery(async () => (id ? (await db.sessions.orderBy('datum').toArray()).filter((s) => s.eintraege.some((e) => e.exerciseId === id)) : []), [id]) ?? [];
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [form, setForm] = useState<Exercise | null>(null);
   const [dirty, setDirty] = useState(false);
@@ -63,6 +69,13 @@ export function ExerciseEditScreen({ id }: { id?: string }) {
 
   if (!form) return <div className="screen" />;
   const readOnly = form.vordefiniert;
+  const fortschritt = id && trainiert.length > 0 && (
+    <section className="card stack">
+      <h2>Dein Fortschritt</h2>
+      <p className="small">{bestwerte(form, trainiert).map((b) => `Bestwert${b.hantel ? ` ${b.hantel}` : ''}: ${b.text}`).join(' · ')}</p>
+      <UebungsFortschritt ex={form} sessions={trainiert} />
+    </section>
+  );
   const set = (p: Partial<Exercise>) => {
     setForm({ ...form, ...p });
     setDirty(true);
@@ -92,12 +105,20 @@ export function ExerciseEditScreen({ id }: { id?: string }) {
 
       {readOnly ? (
         <>
-          <div className="row" style={{ gap: 8 }}>
-            <span className="tag grey">{MESSART_NAME[form.messart]}</span>
+          <div className="row" style={{ gap: 14 }}>
+            <KategorieText kategorie={form.kategorie} />
+            <IntensitaetBalken wert={form.intensitaet} text />
           </div>
           <p style={{ fontSize: 16, lineHeight: 1.55 }}>{form.beschreibung}</p>
-          <KategorieWahl value={form.kategorie} onChange={(kategorie) => set({ kategorie })} />
-          <IntensitaetWahl value={form.intensitaet ?? 3} onChange={(intensitaet) => set({ intensitaet })} />
+          {fortschritt}
+          <details className="card klapp">
+            <summary>Übung anpassen</summary>
+            <div className="stack" style={{ gap: 20, paddingTop: 14 }}>
+              <KategorieWahl value={form.kategorie} onChange={(kategorie) => set({ kategorie })} />
+              <IntensitaetWahl value={form.intensitaet ?? 3} onChange={(intensitaet) => set({ intensitaet })} />
+              <ParamEditor messart={form.messart} params={form.parameter ?? []} onChange={(parameter) => set({ parameter })} />
+            </div>
+          </details>
         </>
       ) : (
         <>
@@ -105,33 +126,41 @@ export function ExerciseEditScreen({ id }: { id?: string }) {
             <label htmlFor="ex-name">Name</label>
             <input id="ex-name" className="input" value={form.name} onChange={(e) => set({ name: e.target.value })} placeholder="z. B. Katze-Kuh" />
           </div>
-          <KategorieWahl value={form.kategorie} onChange={(kategorie) => set({ kategorie })} />
-          <IntensitaetWahl value={form.intensitaet ?? 3} onChange={(intensitaet) => set({ intensitaet })} />
           <div className="field">
-            <span className="label">Was wird hauptsächlich gezählt?</span>
-            <div className="stack" style={{ gap: 6 }}>
-              {(['wdh', 'zeit', 'gewicht_wdh', 'gewicht_zeit', 'routen'] as Messart[]).map((m) => (
-                <button key={m} className="chip" aria-pressed={form.messart === m} onClick={() => set({ messart: m, parameter: paramsOf({ messart: m, parameter: form.parameter }) })}>{MESSART_NAME[m]}</button>
+            <span className="label">Was zählst du?</span>
+            <div className="grid2" style={{ gap: 6 }}>
+              {MESSARTEN.map((m) => (
+                <button key={m} className="chip" style={{ fontSize: 13, padding: '0 4px' }} aria-pressed={form.messart === m} onClick={() => set({ messart: m, parameter: paramsOf({ messart: m, parameter: form.parameter }) })}>{MESSART_NAME[m]}</button>
               ))}
             </div>
           </div>
           <div className="field">
-            <label htmlFor="ex-desc">Anleitung</label>
-            <textarea id="ex-desc" className="input" value={form.beschreibung} onChange={(e) => set({ beschreibung: e.target.value })} placeholder="Worauf achtest du?" />
+            <span className="label">Wofür?</span>
+            <KategorieKnoepfe value={form.kategorie} onChange={(kategorie) => set({ kategorie })} />
           </div>
+          <IntensitaetWahl value={form.intensitaet ?? 3} onChange={(intensitaet) => set({ intensitaet })} />
+          <details className="card klapp">
+            <summary>Mehr einstellen</summary>
+            <div className="stack" style={{ gap: 20, paddingTop: 14 }}>
+              <div className="field">
+                <label htmlFor="ex-desc">Anleitung</label>
+                <textarea id="ex-desc" className="input" value={form.beschreibung} onChange={(e) => set({ beschreibung: e.target.value })} placeholder="Worauf achtest du?" />
+              </div>
+              <ParamEditor messart={form.messart} params={form.parameter ?? []} onChange={(parameter) => set({ parameter })} />
+            </div>
+          </details>
+          {fortschritt}
         </>
       )}
 
-      <ParamEditor messart={form.messart} params={form.parameter ?? []} onChange={(parameter) => set({ parameter })} />
-
       {(!readOnly || dirty) && (
-        <button className="btn" disabled={!form.name.trim()} onClick={save}>Speichern</button>
+        <button className="btn" disabled={!form.name.trim() || !form.kategorie} onClick={save}>Speichern</button>
       )}
 
       {id && (
         <div className="stack" style={{ marginTop: 8 }}>
           {form.pausiert && <p className="notice warn">Pausiert: {form.pausiertGrund ?? 'von dir pausiert'}.</p>}
-          <button className="btn secondary" onClick={togglePause}>{form.pausiert ? 'Wieder aktivieren' : 'Übung pausieren'}</button>
+          <button className={form.pausiert ? 'btn secondary' : 'btn ghost'} onClick={togglePause}>{form.pausiert ? 'Wieder aktivieren' : 'Übung pausieren'}</button>
           {!readOnly && (confirmDelete ? (
             <div className="card stack">
               <p>„{form.name}“ wirklich löschen? Sie verschwindet auch aus deinen eigenen Trainings. Dein Verlauf bleibt erhalten.</p>
@@ -155,11 +184,8 @@ function ParamEditor({ messart, params, onChange }: { messart: Messart; params: 
   const available = PARAM_KATALOG.filter((k) => !params.some((p) => p.id === k.id) && (V.schmerz || k.id !== 'schmerz'));
 
   return (
-    <section className="card stack" style={{ gap: 12 }}>
-      <div>
-        <h3>Was trägst du ein?</h3>
-        <p className="small muted" style={{ marginTop: 4, lineHeight: 1.4 }}>Diese Werte kannst du im Training bei der Übung eintragen.</p>
-      </div>
+    <section className="stack" style={{ gap: 12 }}>
+      <p className="small muted" style={{ lineHeight: 1.4 }}>Diese Werte kannst du im Training bei der Übung eintragen.</p>
       {params.map((p) => (
         <div key={p.id} className="spread" style={{ minHeight: 44, borderTop: '1px solid var(--set-border)', paddingTop: 8 }}>
           <div>
@@ -225,40 +251,10 @@ function ParamEditor({ messart, params, onChange }: { messart: Messart; params: 
 }
 
 function KategorieWahl({ value, onChange }: { value: Kategorie; onChange: (k: Kategorie) => void }) {
-  const w = V.kategorieWahl;
-  if (w.art === 'optionen') {
-    return (
-      <div className="field">
-        <span className="label">Punkte für</span>
-        <div className="grid3" style={{ gap: 6 }}>
-          {w.optionen.map((o) => (
-            <button key={o.wert} className="chip" style={{ fontSize: 13, padding: '0 6px', minHeight: 52, lineHeight: 1.2 }} aria-pressed={value === o.wert} onClick={() => onChange(o.wert)}>
-              {o.name}
-            </button>
-          ))}
-        </div>
-        <span className="small muted">{w.hinweis}</span>
-      </div>
-    );
-  }
-  // Bis zu zwei Punkte-Arten; die zuletzt gewählte verdrängt die älteste
-  const teile = kategorieTeile(value);
-  const toggle = (id: string) => {
-    let next = teile.includes(id) ? teile.filter((t) => t !== id) : [...teile, id].slice(-2);
-    if (next.length === 0) next = [id];
-    onChange(V.punkteArten.map((a) => a.id).filter((a) => next.includes(a)).join('+'));
-  };
   return (
     <div className="field">
-      <span className="label">Punkte für (bis zu zwei)</span>
-      <div className="grid3" style={{ gap: 6 }}>
-        {V.punkteArten.map((a) => (
-          <button key={a.id} className="chip" style={{ fontSize: 13, padding: '0 6px', minHeight: 48, lineHeight: 1.2 }} aria-pressed={teile.includes(a.id)} onClick={() => toggle(a.id)}>
-            {a.name}
-          </button>
-        ))}
-      </div>
-      <span className="small muted">{w.hinweis}</span>
+      <span className="label">Wofür?</span>
+      <KategorieKnoepfe value={value} onChange={(k) => k && onChange(k)} />
     </div>
   );
 }

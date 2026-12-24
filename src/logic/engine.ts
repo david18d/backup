@@ -4,7 +4,7 @@ import type { Achievement, Exercise, Session, TestErgebnis } from '../types';
 import { pbAchievementId, type AchievementContext } from './achievements';
 import { V } from '../variant';
 import { besterWert, formatTestWert, testBestwerte, testWert } from './tests';
-import { dayKey, daysBetween, weekStart } from './dates';
+import { dayKey, weekStart } from './dates';
 import { berechnePunkte, gesamtPunkte, levelInfo, PUNKTE_ARTEN, PUNKTE_ICON, PUNKTE_NAME } from './points';
 import {
   computeStreak,
@@ -14,8 +14,6 @@ import {
   longestPainLogRun,
   newPersonalBests,
   pauseReason,
-  schmerzarmeWochen,
-  sessionDay,
   sessionsInWeek
 } from './rules';
 
@@ -30,18 +28,15 @@ export async function buildContext(): Promise<AchievementContext> {
     db.sessions.toArray(), db.painLogs.toArray(), db.stats.get('main'), db.exercises.toArray(), db.tests.toArray()
   ]);
   const today = dayKey();
-  const first = sessions.map(sessionDay).sort()[0];
   const p = gesamtPunkte(sessions, exercises);
   return {
     punkte: p,
     testBest: testBestwerte(V.tests, tests),
     testsGesamt: tests.length,
-    schmerzarmeWochen: schmerzarmeWochen(painLogs, today),
     einheitenGesamt: sessions.length,
     besteSerie: stats?.besteSerie ?? 0,
     tagebuchSerie: longestPainLogRun(painLogs),
-    schmerzfreieWoche: hasPainFreeWeek(painLogs, today),
-    wochenSeitStart: first ? Math.floor(daysBetween(first, today) / 7) : 0
+    schmerzfreieWoche: hasPainFreeWeek(painLogs, today)
   };
 }
 

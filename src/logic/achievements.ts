@@ -5,14 +5,11 @@ export interface AchievementContext {
   besteSerie: number;
   tagebuchSerie: number;
   schmerzfreieWoche: boolean;
-  wochenSeitStart: number;
   /** Gesamtpunkte je Punkte-Art */
   punkte: Record<string, number>;
   /** Bester Wert je Test (bei % KG-Tests in Prozent) */
   testBest: Record<string, number>;
   testsGesamt: number;
-  /** Volle Wochen in Folge mit Tagesschmerz ≤ 2 */
-  schmerzarmeWochen: number;
 }
 
 export type IconName = string;
@@ -61,10 +58,6 @@ const punkte = (art: 'gesundheit' | 'bouldern', n: number): AchievementDef => ({
   }
 });
 
-export const COMEBACK_EINHEITEN = 100;
-export const COMEBACK_WOCHEN = 52;
-export const COMEBACK_SCHMERZ_WOCHEN = 8;
-
 export const BACKUP_ACHIEVEMENTS: AchievementDef[] = [
   einheiten(1),
   einheiten(10),
@@ -89,22 +82,6 @@ export const BACKUP_ACHIEVEMENTS: AchievementDef[] = [
     beschreibung: 'Deine bisher beste Serie übertroffen.',
     icon: 'trophy',
     progress: null
-  },
-  {
-    id: 'bereit_bouldern',
-    titel: 'Bereit fürs Bouldern',
-    beschreibung: `${COMEBACK_EINHEITEN} Trainings, ${COMEBACK_WOCHEN} Wochen drangeblieben und ${COMEBACK_SCHMERZ_WOCHEN} Wochen am Stück Schmerz höchstens 2. Die Wand wartet!`,
-    icon: 'mountain',
-    progress: (c) => {
-      const e = Math.min(c.einheitenGesamt, COMEBACK_EINHEITEN);
-      const w = Math.min(c.wochenSeitStart, COMEBACK_WOCHEN);
-      const s = Math.min(c.schmerzarmeWochen, COMEBACK_SCHMERZ_WOCHEN);
-      return {
-        current: Math.min(e / COMEBACK_EINHEITEN, w / COMEBACK_WOCHEN, s / COMEBACK_SCHMERZ_WOCHEN) * 100,
-        target: 100,
-        label: `${e}/${COMEBACK_EINHEITEN} Trainings · Woche ${w}/${COMEBACK_WOCHEN} · ${s}/${COMEBACK_SCHMERZ_WOCHEN} Wochen schmerzarm`
-      };
-    }
   }
 ];
 

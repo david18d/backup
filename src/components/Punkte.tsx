@@ -89,7 +89,7 @@ function PunkteBalken({ daten, titel = 'Punkte pro Woche' }: { daten: { label: s
             {PUNKTE_ARTEN.map((a) => {
               const v = d.punkte[a] ?? 0;
               if (v <= 0) return null;
-              const rect = <rect key={a} x={x} y={y(unten + v)} width={w} height={y(unten) - y(unten + v)} rx={2} fill={PUNKTE_FARBE[a]} />;
+              const rect = <rect key={a} x={x} y={y(unten + v)} width={w} height={y(unten) - y(unten + v)} rx={2} style={{ fill: PUNKTE_FARBE[a] }} />;
               unten += v;
               return rect;
             })}
@@ -192,17 +192,12 @@ export function PunkteLegende() {
   );
 }
 
-/** Kategorie einer Übung als farbige Chips. */
-export function KategorieChips({ kategorie }: { kategorie: Kategorie }) {
+/** Kategorien einer Übung, farbig und ohne Rahmen. */
+export function KategorieText({ kategorie }: { kategorie: Kategorie }) {
   const a = anteil(kategorie);
-  const arten: PunkteArt[] = PUNKTE_ARTEN.filter((x) => (a[x] ?? 0) > 0);
   return (
-    <span className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-      {arten.map((x) => (
-        <span key={x} className="punkte-chip" style={{ background: PUNKTE_HELL[x], color: PUNKTE_FARBE[x], padding: '2px 8px', fontSize: 12 }}>
-          <Icon name={PUNKTE_ICON[x]} size={13} stroke={2.4} />{a[x] < 1 ? '½ ' : ''}{PUNKTE_NAME[x]}
-        </span>
-      ))}
+    <span className="row small" style={{ gap: 8, fontWeight: 600 }}>
+      {PUNKTE_ARTEN.filter((x) => (a[x] ?? 0) > 0).map((x) => <span key={x} style={{ color: PUNKTE_FARBE[x] }}>{a[x] < 1 ? '½ ' : ''}{PUNKTE_NAME[x]}</span>)}
     </span>
   );
 }

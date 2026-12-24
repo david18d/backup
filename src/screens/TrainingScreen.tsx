@@ -4,19 +4,21 @@ import { useApp } from '../app-context';
 import { db, newId, withDefaults } from '../db';
 import { Icon } from '../components/Icon';
 import { IntensitaetBalken } from '../components/Intensitaet';
-import { NumField, PainSlider, Ring } from '../components/ui';
+import { NumField, PainSlider, Ring, Segmente } from '../components/ui';
 import { beepDone, beepGo, beepRest, beepTick, unlockAudio } from '../components/sound';
 import { exerciseParams, getSetValue, setParams, withSetValue } from '../logic/params';
-import { fingerWarnung, zielText } from '../logic/plan';
+import { fingerWarnung, istFingerHart, neuesItem, zielText } from '../logic/plan';
 import { berechnePunkte, fmtPunkte, gesamtPunkte, sessionPunkte, levelInfo, PUNKTE_ARTEN, PUNKTE_FARBE, PUNKTE_HELL, PUNKTE_ICON, PUNKTE_NAME } from '../logic/points';
 import { ABSCHLUSS } from '../seed';
 import { V } from '../variant';
 import {
-  type Exercise, type Gefuehl, type ParamDef, type ParamWert, type Punkte, type Session, type SessionEintrag, type Settings, type Unit, type UnitItem
+  type Exercise, type ParamDef, type ParamWert, type Punkte, type SchmerzVeraenderung, type Session, type SessionEintrag, type Settings, type Unit, type UnitItem
 } from '../types';
 import { formatDuration } from '../logic/dates';
 import { saveSession, type SaveResult } from '../logic/engine';
-import { clearDraft, loadDraft, saveDraft, type Draft, type DraftEntry, type DraftSet } from './training-draft';
+import { KategorieText } from '../components/Punkte';
+import { UebungWahl } from '../components/UebungWahl';
+import { clearDraft, freiesTraining, FREI, loadDraft, offenerDraft, saveDraft, type Draft, type DraftEntry, type DraftSet } from './training-draft';
 
 function lastEntry(exerciseId: string, sessions: Session[]): SessionEintrag | undefined {
   return [...sessions]
@@ -60,8 +62,9 @@ export function TrainingScreen({ unitId }: { unitId: string }) {
     return { unit, units, exercises, sessions, settings: withDefaults(settings) };
   }, [unitId]);
   if (!data) return <div className="screen" />;
-  if (!data.unit) return <Missing />;
-  return <Trainer {...data} unit={data.unit} />;
+  const unit = unitId === FREI ? freiesTraining() : data.unit;
+  if (!unit) return <Missing />;
+  return <Trainer {...data} unit={unit} />;
 }
 
 function Missing() {
@@ -75,48 +78,73 @@ function Missing() {
   );
 }
 
+const frischerEintrag = (item: UnitItem, ex: Exercise, last: SessionEintrag | undefined): DraftEntry =>
+  ({ exerciseId: ex.id, sets: initialSets(item, ex, last), werte: { ...(last?.werte ?? {}) } });
+
 function newDraft(unit: Unit, exercises: Exercise[], sessions: Session[]): Draft {
   const entries: Draft['entries'] = {};
   unit.items.forEach((item, i) => {
-    const v = item;
-    const ex = exercises.find((e) => e.id === v.exerciseId);
-    if (!ex) return;
-    const last = lastEntry(v.exerciseId, sessions);
-    entries[i] = { exerciseId: v.exerciseId, sets: initialSets(v, ex, last), werte: { ...(last?.werte ?? {}) } };
+    const ex = exercises.find((e) => e.id === item.exerciseId);
+    if (ex) entries[i] = frischerEintrag(item, ex, lastEntry(ex.id, sessions));
   });
-  return { unitId: unit.id, startedAt: Date.now(), current: 0, round: 0, mode: 'normal', phase: 'start', entries };
+  return { unitId: unit.id, startedAt: Date.now(), items: unit.items, current: 0, round: 0, mode: 'normal', phase: unit.id === FREI ? 'weiter' : 'start', entries };
 }
 
-/** Ein gespeichertes Training wieder öffnen, um daran weiterzumachen. */
-export function fortsetzenDraft(s: Session, unit: Unit, exercises: Exercise[], sessions: Session[]): Draft {
+/** Ein gespeichertes Training wieder öffnen, um daran weiterzumachen. Ohne `unit` (frei oder gelöscht) zählen nur seine Übungen. */
+export function fortsetzenDraft(s: Session, unit: Unit | undefined, units: Unit[], exercises: Exercise[], sessions: Session[]): Draft {
   const rest = [...s.eintraege];
   const andere = sessions.filter((x) => x.id !== s.id);
+  const items: UnitItem[] = [...(unit?.items ?? [])];
   const entries: Draft['entries'] = {};
-  unit.items.forEach((item, i) => {
-    const ex = exercises.find((e) => e.id === item.exerciseId);
-    if (!ex) return;
-    const k = rest.findIndex((e) => e.exerciseId === item.exerciseId);
-    const alt = k >= 0 ? rest.splice(k, 1)[0] : undefined;
-    if (!alt) {
-      const last = lastEntry(item.exerciseId, andere);
-      entries[i] = { exerciseId: item.exerciseId, sets: initialSets(item, ex, last), werte: { ...(last?.werte ?? {}) } };
-      return;
-    }
+  const uebernehmen = (i: number, ex: Exercise, alt: SessionEintrag) => {
     const done: DraftSet[] = alt.saetze.map((x) => ({ ...x, done: true }));
-    const sets = [...done, ...initialSets(item, ex, alt).slice(done.length)];
-    const fertig = ex.messart === 'routen' || done.length >= item.saetze;
+    const fertig = ex.messart === 'routen' || done.length >= items[i].saetze;
     entries[i] = {
-      exerciseId: item.exerciseId, sets, werte: { ...(alt.werte ?? {}) },
+      exerciseId: ex.id, sets: [...done, ...initialSets(items[i], ex, alt).slice(done.length)], werte: { ...(alt.werte ?? {}) },
       ...(alt.gefuehl ? { gefuehl: alt.gefuehl } : {}),
       ...(alt.schmerzWert !== undefined ? { schmerzWert: alt.schmerzWert } : {}),
       ...(fertig ? { feedback: alt.schmerzVeraenderung ?? 'gleich' } : {})
     };
-  });
-  const idx = unit.items.map((_, i) => i).filter((i) => entries[i]);
-  return {
-    unitId: unit.id, startedAt: Date.now(), current: idx.find((i) => !entries[i].feedback) ?? idx[0] ?? 0, round: 0,
-    mode: 'normal', phase: 'sets', entries, sessionId: s.id, datum: s.datum, dauerVorher: s.dauer, extra: rest
   };
+  items.forEach((item, i) => {
+    const ex = exercises.find((e) => e.id === item.exerciseId);
+    if (!ex) return;
+    const k = rest.findIndex((e) => e.exerciseId === item.exerciseId);
+    if (k >= 0) uebernehmen(i, ex, rest.splice(k, 1)[0]);
+    else entries[i] = frischerEintrag(item, ex, lastEntry(ex.id, andere));
+  });
+  // Unterwegs ergänzte Übungen gehören mit dazu
+  const extra = rest.filter((alt) => {
+    const ex = exercises.find((e) => e.id === alt.exerciseId);
+    if (!ex) return true;
+    items.push(neuesItem(ex, units, alt));
+    uebernehmen(items.length - 1, ex, alt);
+    return false;
+  });
+  const idx = items.map((_, i) => i).filter((i) => entries[i] && !exercises.find((e) => e.id === entries[i].exerciseId)?.pausiert);
+  const offen = idx.find((i) => !entries[i].feedback);
+  return {
+    unitId: unit?.id ?? FREI, startedAt: Date.now(), items, current: offen ?? idx[0] ?? 0, round: 0,
+    mode: 'normal', phase: offen === undefined ? 'weiter' : 'sets', entries, sessionId: s.id, datum: s.datum, dauerVorher: s.dauer, extra
+  };
+}
+
+/** Dasselbe Training noch einmal von vorn, mit genau den Übungen von damals. */
+export function wiederholenDraft(s: Session, unit: Unit | undefined, units: Unit[], exercises: Exercise[], sessions: Session[]): Draft {
+  const items = s.eintraege.flatMap((e) => {
+    const ex = exercises.find((x) => x.id === e.exerciseId);
+    // Pausierte Übungen nicht wieder auf den Plan setzen
+    if (!ex || ex.pausiert) return [];
+    return [{ ...(unit?.items.find((i) => i.exerciseId === ex.id) ?? neuesItem(ex, units, e)), saetze: ex.messart === 'routen' ? 0 : Math.max(1, e.saetze.length) }];
+  });
+  const d = newDraft({ ...(unit ?? freiesTraining()), items }, exercises, sessions);
+  return { ...d, phase: items.length ? 'sets' : 'weiter' };
+}
+
+/** Klettern: der höchste Schmerzwert aller Routen zählt für die Übung. */
+function routenSchmerz(e: DraftEntry): number | undefined {
+  const werte = e.sets.flatMap((s) => (s.werte?.schmerz === undefined ? [] : [Number(s.werte.schmerz)]));
+  return werte.length ? Math.max(...werte) : undefined;
 }
 
 /** Nächster offener Schritt im Zirkel: Runde für Runde je ein Satz jeder Übung. */
@@ -135,7 +163,7 @@ function nextZirkel(d: Draft, active: number[]): { i: number; r: number } | null
 }
 
 function hasDone(d: Draft): boolean {
-  return Object.values(d.entries).some((e) => !e.skipped && e.sets.some((s) => s.done));
+  return Object.values(d.entries).some((e) => !e.skipped && !e.entfernt && e.sets.some((s) => s.done));
 }
 
 function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: Unit }) {
@@ -144,16 +172,23 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
 
   const [draft, setDraft] = useState<Draft>(() => {
     const d = loadDraft();
-    if (d && d.unitId === unit.id && d.phase !== 'start') return d;
+    if (d && d.unitId === unit.id && d.phase !== 'start') return { ...d, items: d.items ?? unit.items };
     return newDraft(unit, exercises, sessions);
   });
-  const variants = unit.items;
+  const items = draft.items ?? unit.items;
+  const frei = unit.id === FREI;
   const isActive = (i: number) => {
     const e = draft.entries[i];
     const ex = e && exById(e.exerciseId);
-    return !!ex && !ex.pausiert;
+    return !!ex && !ex.pausiert && !e.entfernt;
   };
-  const activeIdx = unit.items.map((_, i) => i).filter(isActive);
+  const activeIdx = items.map((_, i) => i).filter(isActive);
+  /** Übungsauswahl ist über dem Training geöffnet */
+  const [wahl, setWahl] = useState(false);
+  const wahlRef = useRef(false);
+  wahlRef.current = wahl;
+  const [entfernen, setEntfernen] = useState(false);
+  const [sessionId] = useState(() => draft.sessionId ?? newId());
 
   const [confirmExit, setConfirmExit] = useState(false);
   const [result, setResult] = useState<SaveResult | 'empty' | null>(null);
@@ -163,6 +198,9 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
   const wischStart = useRef<{ x: number; y: number } | null>(null);
   const phaseRef = useRef(draft.phase);
   phaseRef.current = draft.phase;
+  const leer = activeIdx.length === 0;
+  const leerRef = useRef(leer);
+  leerRef.current = leer;
 
   useEffect(() => {
     if (!result && draft.phase !== 'start') saveDraft(draft);
@@ -179,7 +217,9 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
 
   useEffect(() => {
     app.setBackHandler(() => {
+      if (wahlRef.current) { setWahl(false); return true; }
       if (phaseRef.current === 'start' || phaseRef.current === 'summary') return false;
+      if (leerRef.current) { clearDraft(); return false; }
       setConfirmExit((open) => !open);
       return true;
     });
@@ -201,7 +241,7 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
     } else {
       // Nächste offene Übung nach der aktuellen, danach von vorn (wichtig, wenn frei gesprungen wurde)
       const k = activeIdx.indexOf(d.current);
-      const offen = (i: number) => !d.entries[i].skipped && !d.entries[i].feedback;
+      const offen = (i: number) => !d.entries[i].skipped && !d.entries[i].feedback && !d.entries[i].entfernt;
       const nextIdx = activeIdx.slice(k + 1).find(offen) ?? activeIdx.slice(0, k).find(offen);
       if (nextIdx !== undefined) {
         d.current = nextIdx;
@@ -209,14 +249,82 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
         return d;
       }
     }
-    d.phase = hasDone(d) && unit.abschluss ? 'abschluss' : 'summary';
+    // Frei: weiter aussuchen statt automatisch beenden; ebenso, wenn noch gar nichts gemacht wurde
+    d.phase = frei || !hasDone(d) ? 'weiter' : unit.abschluss ? 'abschluss' : 'summary';
     return d;
   };
 
-  const goNext = () => {
+  /** Übung abschließen: ein Tipp genügt. Bei „Schlimmer“ kommen erst Hinweis und Schmerzwert. */
+  const abschliessen = (feedback: SchmerzVeraenderung) => {
     setSatzPause(null);
-    update(advance);
+    update((d) => {
+      const e = d.entries[d.current];
+      e.feedback = feedback;
+      e.schmerzWert ??= routenSchmerz(e);
+      if (feedback === 'schlimmer') return { ...d, phase: 'feedback' };
+      return advance(d);
+    });
     window.scrollTo(0, 0);
+  };
+
+  /** Nach Hinweis und Schmerzwert zur nächsten Übung. */
+  const abschluss = () => { update(advance); window.scrollTo(0, 0); };
+
+  /** Vor dem Abschließen den Schmerz genauer angeben. */
+  const schmerzAngeben = () => {
+    setSatzPause(null);
+    update((d) => {
+      const e = d.entries[d.current];
+      e.schmerzWert ??= routenSchmerz(e) ?? 0;
+      return { ...d, phase: 'feedback' };
+    });
+    window.scrollTo(0, 0);
+  };
+
+  /** Übung dazunehmen und gleich damit anfangen. */
+  const dazu = (ex: Exercise) => {
+    const last = lastEntry(ex.id, sessions);
+    const item = neuesItem(ex, units, last);
+    unlockAudio();
+    setSatzPause(null);
+    setWahl(false);
+    update((d) => {
+      const liste = d.items ?? unit.items;
+      if (Object.keys(d.entries).length === 0) d.startedAt = Date.now();
+      d.items = [...liste, item];
+      d.entries[liste.length] = frischerEintrag(item, ex, last);
+      d.current = liste.length;
+      d.round = 0;
+      d.phase = 'sets';
+      return d;
+    });
+    window.scrollTo(0, 0);
+  };
+
+  /** Übung aus dem Training nehmen (auch für das spätere Speichern). */
+  const raus = () => {
+    setSatzPause(null);
+    setEntfernen(false);
+    update((d) => {
+      const e = d.entries[d.current];
+      e.entfernt = true;
+      return advance(d);
+    });
+    window.scrollTo(0, 0);
+  };
+
+  /** Satz anhängen oder den letzten offenen wegnehmen. */
+  const satzAnzahl = (mehr: boolean) => update((d) => {
+    const e = d.entries[d.current];
+    if (mehr) e.sets.push({ ...(e.sets[e.sets.length - 1] ?? {}), done: false });
+    else if (e.sets.length > 1 && !e.sets[e.sets.length - 1].done) e.sets.pop();
+    d.items = (d.items ?? unit.items).map((it, i) => (i === d.current ? { ...it, saetze: e.sets.length } : it));
+    return d;
+  });
+
+  const beenden = () => {
+    if (hasDone(draft)) { update((d) => ({ ...d, phase: unit.abschluss ? 'abschluss' : 'summary' })); window.scrollTo(0, 0); }
+    else { clearDraft(); app.pop(); }
   };
 
   /** Was kommt als Nächstes? (nur zur Anzeige) */
@@ -226,7 +334,7 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
     if (!e) return null;
     if (d.mode === 'zirkel' && d.phase === 'sets') {
       e.sets[d.round] = { ...e.sets[d.round], done: true };
-      if (d.round >= e.sets.length - 1) e.feedback = 'gleich';
+      if (!e.sets.some((x, k) => k > d.round && !x.done)) e.feedback = 'gleich';
     } else e.feedback = e.feedback ?? 'gleich';
     const n = advance(d);
     if (n.phase !== 'sets') return null;
@@ -241,12 +349,12 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
     for (const i of activeIdx) {
       const e = draft.entries[i];
       const done = e?.sets.filter((s) => s.done) ?? [];
-      if (!e || e.skipped || done.length === 0) continue;
+      if (!e || e.skipped || e.entfernt || done.length === 0) continue;
       eintraege.push({
         exerciseId: e.exerciseId,
         saetze: done.map(({ wdh, sekunden, gewicht, werte }) => ({ wdh, sekunden, gewicht, ...(werte && Object.keys(werte).length ? { werte } : {}) })),
         schmerzVeraenderung: e.feedback ?? 'gleich',
-        schmerzWert: e.schmerzWert,
+        schmerzWert: e.schmerzWert ?? routenSchmerz(e),
         ...(e.gefuehl ? { gefuehl: e.gefuehl } : {}),
         ...(e.werte && Object.keys(e.werte).length ? { werte: e.werte } : {})
       });
@@ -259,9 +367,11 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
     }
     const abschlussSchritte = unit.abschluss ? sichtbareSchritte(unit.abschluss, settings) : [];
     const session: Session = {
-      id: draft.sessionId ?? newId(),
+      id: sessionId,
       datum: draft.datum ?? new Date().toISOString(),
       unitId: unit.id,
+      ...(frei ? { unitName: sessions.find((x) => x.id === draft.sessionId)?.unitName ?? unit.name } : {}),
+      finger: !!unit.fingerEinheit || eintraege.some((e) => istFingerHart(exById(e.exerciseId))),
       eintraege,
       dauer: (draft.dauerVorher ?? 0) + Math.round((Date.now() - draft.startedAt) / 1000),
       modus: draft.mode,
@@ -301,7 +411,7 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
     );
   }
 
-  if (draft.phase === 'summary') return <Summary unit={unit} result={result} draft={draft} gewinn={gewinn} />;
+  if (draft.phase === 'summary') return <Summary unit={unit} units={units} exercises={exercises} sessionId={sessionId} result={result} draft={draft} gewinn={gewinn} />;
 
   if (draft.phase === 'abschluss' && unit.abschluss) {
     return (
@@ -311,7 +421,81 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
     );
   }
 
-  const variant = variants[draft.current];
+  /** Frei zu einer anderen Übung springen. */
+  const springe = (i: number) => {
+    if (i === draft.current && draft.phase === 'sets' && !wahl) return;
+    setSatzPause(null);
+    setWahl(false);
+    setEntfernen(false);
+    update((d) => {
+      const e = d.entries[i];
+      e.skipped = false;
+      d.current = i;
+      if (d.mode === 'zirkel') {
+        const r = e.sets.findIndex((x) => !x.done);
+        d.round = r >= 0 ? r : Math.max(0, e.sets.length - 1);
+      }
+      d.phase = 'sets';
+      return d;
+    });
+    window.scrollTo(0, 0);
+  };
+
+  const beendenDialog = confirmExit && (
+    <div className="celebrate-backdrop" onClick={() => setConfirmExit(false)}>
+      <div className="celebrate" role="dialog" aria-modal="true" aria-labelledby="exit-title" onClick={(e) => e.stopPropagation()} style={{ animation: 'none' }}>
+        <h2 id="exit-title">Training beenden?</h2>
+        <p className="muted">Du kannst auch später genau hier weitermachen.</p>
+        {hasDone(draft) && <button className="btn" onClick={beenden}>Beenden und speichern</button>}
+        <button className="btn secondary" onClick={() => { saveDraft(draft); app.pop(); }}>Später weitermachen</button>
+        <button className="btn ghost" onClick={() => { clearDraft(); app.pop(); }}>{draft.sessionId ? 'Neue Sätze verwerfen' : 'Training verwerfen'}</button>
+      </div>
+    </div>
+  );
+
+  const leiste = activeIdx.length > 0 && (
+    <div className="row" style={{ gap: 8 }}>
+      <div className="row chip-scroll" style={{ gap: 8, flex: 1, minWidth: 0, marginRight: 0, paddingRight: 0 }} role="group" aria-label="Zu Übung springen">
+        {activeIdx.map((i, k) => {
+          const e = draft.entries[i];
+          const n = e.sets.filter((x) => x.done).length;
+          const aktuell = i === draft.current && draft.phase !== 'weiter' && !wahl;
+          return (
+            <button key={i} className="chip" aria-pressed={aktuell} onClick={() => springe(i)}
+              ref={aktuell ? (el) => el?.scrollIntoView({ block: 'nearest', inline: 'center' }) : undefined}
+              style={{ minHeight: 40, fontSize: 13, whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 6, flex: 'none', opacity: e.skipped && !aktuell ? 0.5 : 1 }}>
+              {e.feedback ? <Icon name="check" size={14} stroke={3} /> : <span style={{ fontWeight: 800 }}>{k + 1}</span>}
+              <span style={{ maxWidth: 140, overflow: 'hidden', textOverflow: 'ellipsis' }}>{exById(e.exerciseId)?.name}</span>
+              {e.sets.length > 0 && !e.feedback && <span style={{ opacity: 0.7 }}>{n}/{e.sets.length}</span>}
+            </button>
+          );
+        })}
+      </div>
+      {!wahl && draft.phase !== 'weiter' && (
+        <button className="icon-btn" style={{ width: 40, height: 40, borderRadius: 14, color: 'var(--orange)' }} aria-label="Übung hinzufügen" onClick={() => { setWahl(true); window.scrollTo(0, 0); }}><Icon name="plus" size={20} stroke={2.6} /></button>
+      )}
+    </div>
+  );
+
+  if (wahl || draft.phase === 'weiter') {
+    return (
+      <div className="screen">
+        <div className="row">
+          <button className="icon-btn" aria-label={wahl ? 'Zurück zur Übung' : 'Training beenden'}
+            onClick={() => { if (wahl) setWahl(false); else if (leer) { clearDraft(); app.pop(); } else setConfirmExit(true); }}>
+            <Icon name={wahl ? 'back' : 'close'} size={20} stroke={2.5} />
+          </button>
+          <h2>{wahl ? 'Übung hinzufügen' : leer ? 'Womit fängst du an?' : 'Was kommt als Nächstes?'}</h2>
+        </div>
+        {leiste}
+        <UebungWahl exercises={exercises} sessions={sessions} ohne={activeIdx.map((i) => draft.entries[i].exerciseId)} onPick={dazu} />
+        {!wahl && hasDone(draft) && <div className="unten-fest"><button className="btn secondary" onClick={beenden}>Training beenden</button></div>}
+        {beendenDialog}
+      </div>
+    );
+  }
+
+  const variant = items[draft.current];
   const entry = draft.entries[draft.current];
   const ex = entry ? exById(entry.exerciseId) : undefined;
   if (!variant || !ex || !entry) return <div className="screen" />;
@@ -340,7 +524,8 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
   };
 
   const zirkelWeiter = () => {
-    const last = draft.round >= entry.sets.length - 1;
+    // Auch wenn spätere Sätze schon abgehakt sind, wird nach dem letzten offenen Satz gefragt
+    const last = !entry.sets.some((x, k) => k > draft.round && !x.done);
     update((d) => {
       const e = d.entries[d.current];
       e.sets[d.round] = { ...e.sets[d.round], done: true };
@@ -349,24 +534,6 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
         return d;
       }
       return advance(d);
-    });
-    window.scrollTo(0, 0);
-  };
-
-  /** Frei zu einer anderen Übung springen. */
-  const springe = (i: number) => {
-    if (i === draft.current && draft.phase === 'sets') return;
-    setSatzPause(null);
-    update((d) => {
-      const e = d.entries[i];
-      e.skipped = false;
-      d.current = i;
-      if (d.mode === 'zirkel') {
-        const r = e.sets.findIndex((x) => !x.done);
-        d.round = r >= 0 ? r : Math.max(0, e.sets.length - 1);
-      }
-      d.phase = 'sets';
-      return d;
     });
     window.scrollTo(0, 0);
   };
@@ -390,13 +557,13 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
     }
   };
 
+  /** Heute auslassen; im Zirkel nach begonnenen Sätzen erst das Gefühl abfragen. */
   const skip = () => {
-    if (doneCount > 0) {
-      update((d) => ({ ...d, phase: 'feedback' }));
-      return;
-    }
+    setEntfernen(false);
     update((d) => {
-      d.entries[d.current].skipped = true;
+      if (doneCount > 0) return { ...d, phase: 'feedback' };
+      const e = d.entries[d.current];
+      e.skipped = true;
       return advance(d);
     });
     window.scrollTo(0, 0);
@@ -428,68 +595,36 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
         </div>
       </div>
 
-      {activeIdx.length > 1 && (
-        <div className="row chip-scroll" style={{ gap: 8 }} role="group" aria-label="Zu Übung springen">
-          {activeIdx.map((i, k) => {
-            const e = draft.entries[i];
-            const fertig = !!e.feedback;
-            const n = e.sets.filter((x) => x.done).length;
-            return (
-              <button key={i} className="chip" aria-pressed={i === draft.current} onClick={() => springe(i)}
-                ref={i === draft.current ? (el) => el?.scrollIntoView({ block: 'nearest', inline: 'center' }) : undefined}
-                style={{ minHeight: 40, fontSize: 13, whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 6, flex: 'none', opacity: e.skipped && i !== draft.current ? 0.5 : 1 }}>
-                {fertig ? <Icon name="check" size={14} stroke={3} /> : <span style={{ fontWeight: 800 }}>{k + 1}</span>}
-                <span style={{ maxWidth: 140, overflow: 'hidden', textOverflow: 'ellipsis' }}>{exById(e.exerciseId)?.name}</span>
-                {e.sets.length > 0 && !fertig && <span style={{ opacity: 0.7 }}>{n}/{e.sets.length}</span>}
-              </button>
-            );
-          })}
-        </div>
-      )}
+      {leiste}
 
       <div>
         <span className="row" style={{ gap: 10 }}>
-          <span className="tag">{V.kategorieName(ex.kategorie)}</span>
-          <IntensitaetBalken wert={ex.intensitaet} text />
+          <KategorieText kategorie={ex.kategorie} />
+          <IntensitaetBalken wert={ex.intensitaet} />
         </span>
         <h1 style={{ marginTop: 8, fontSize: 32 }}>{ex.name}</h1>
         <p className="muted" style={{ fontSize: 16, fontWeight: 600, marginTop: 4 }}>{zielText(variant, ex)}</p>
-        {!V.schmerz && <LetztesMal gefuehl={lastEntry(ex.id, sessions)?.gefuehl} />}
-        <details style={{ marginTop: 6 }}>
+        {ex.beschreibung && <details style={{ marginTop: 6 }}>
           <summary className="muted" style={{ fontSize: 15, cursor: 'pointer', minHeight: 32 }}>So geht’s</summary>
           <p style={{ fontSize: 15, lineHeight: 1.5, marginTop: 6 }}>{ex.beschreibung}</p>
-        </details>
+        </details>}
       </div>
 
       {draft.phase === 'sets' && isRouten && (
-        <RoutenView entry={entry} ex={ex} schwelle={settings.schwelleUebungPausieren}
-          onAdd={(werte) => update((d) => { d.entries[d.current].sets.push({ done: true, werte }); return d; })}
-          onRemoveLast={() => update((d) => { d.entries[d.current].sets.pop(); return d; })}
-          onFinish={() => update((d) => {
-            const e = d.entries[d.current];
-            const werte = e.sets.map((s) => Number(s.werte?.schmerz ?? 0));
-            if (V.schmerz && werte.length) e.schmerzWert = Math.max(...werte);
-            d.phase = 'feedback';
-            return d;
-          })}
-          onSkip={skip} />
+        <RoutenView entry={entry} schwelle={settings.schwelleUebungPausieren}
+          onAdd={(schmerz) => update((d) => { const e = d.entries[d.current]; e.sets.push({ done: true, werte: { schmerz } }); delete e.schmerzWert; return d; })}
+          onRemoveLast={() => update((d) => { const e = d.entries[d.current]; e.sets.pop(); delete e.schmerzWert; return d; })} />
       )}
 
       {draft.phase === 'sets' && !isRouten && (
         <>
-          {exerciseParams(ex).length > 0 && (
-            <section className="card stack" style={{ gap: 10, padding: '14px 16px' }}>
-              {exerciseParams(ex).map((p) => (
-                <ParamInput key={p.id} p={p} value={entry.werte?.[p.id]} onChange={(v) => update((d) => {
-                  const werte = { ...(d.entries[d.current].werte ?? {}) };
-                  if (v === undefined || v === '') delete werte[p.id];
-                  else werte[p.id] = v;
-                  d.entries[d.current].werte = werte;
-                  return d;
-                })} />
-              ))}
-            </section>
-          )}
+          <EinmalWerte key={draft.current} params={exerciseParams(ex)} werte={entry.werte ?? {}} onChange={(id, v) => update((d) => {
+            const werte = { ...(d.entries[d.current].werte ?? {}) };
+            if (v === undefined || v === '') delete werte[id];
+            else werte[id] = v;
+            d.entries[d.current].werte = werte;
+            return d;
+          })} />
 
           {satzPause && !zirkel && <SatzPause until={satzPause} onEnd={() => setSatzPause(null)} />}
 
@@ -545,70 +680,32 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
             ))}
           </div>
 
-          <PausedHint unit={unit} exById={exById} />
+          {!zirkel && (
+            <div className="row" style={{ gap: 8, justifyContent: 'center' }}>
+              <button className="chip klein" disabled={entry.sets.length <= 1 || entry.sets[entry.sets.length - 1].done} onClick={() => satzAnzahl(false)}>− Satz</button>
+              <button className="chip klein" onClick={() => satzAnzahl(true)}>+ Satz</button>
+            </div>
+          )}
 
-          <div className="stack" style={{ marginTop: 'auto', gap: 6 }}>
-            {zirkel ? (
-              <>
-                {next && <span className="small muted">Als Nächstes: {next}</span>}
-                <button className="btn" onClick={zirkelWeiter}>
-                  {entry.sets[draft.round]?.done ? 'Weiter' : 'Satz geschafft'}
-                </button>
-                <button className="btn ghost" onClick={skip}>{doneCount > 0 ? 'Übung für heute beenden' : 'Übung überspringen'}</button>
-              </>
-            ) : (
-              <>
-                <button className="btn" disabled={doneCount === 0} onClick={() => { setSatzPause(null); update((d) => ({ ...d, phase: 'feedback' })); }}>
-                  {doneCount === entry.sets.length ? 'Übung geschafft' : doneCount > 0 ? `Weiter mit ${doneCount} von ${entry.sets.length} Sätzen` : 'Hake mindestens einen Satz ab'}
-                </button>
-                <button className="btn ghost" onClick={skip}>Übung überspringen</button>
-              </>
-            )}
-          </div>
+          <PausedHint unit={{ ...unit, items }} exById={exById} />
+
+          {zirkel && (
+            <div className="stack unten-fest" style={{ gap: 6 }}>
+              {next && <span className="small muted">Als Nächstes: {next}</span>}
+              <button className="btn" onClick={zirkelWeiter}>{entry.sets[draft.round]?.done ? 'Weiter' : 'Satz geschafft'}</button>
+              <button className="btn ghost" onClick={skip}>{doneCount > 0 ? 'Übung für heute beenden' : 'Übung überspringen'}</button>
+            </div>
+          )}
         </>
       )}
 
-      {draft.phase === 'feedback' && !V.schmerz && (
+      {draft.phase === 'feedback' && (
         <div className="stack" style={{ gap: 14, flex: 1 }}>
           <section className="card stack" style={{ gap: 14 }}>
-            <h2 style={{ fontSize: 22 }}>Geschafft! Wie lief’s?</h2>
-            <div className="grid3" style={{ gap: 8 }}>
-              {([['leicht', 'Leicht', 'down'], ['passt', 'Passt', 'equal'], ['hart', 'Hart', 'up']] as const).map(([k, label, icon]) => (
-                <button key={k} className="chip" aria-pressed={entry.gefuehl === k} style={{ height: 92, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6 }}
-                  onClick={() => update((d) => { d.entries[d.current].gefuehl = k; d.entries[d.current].feedback = 'gleich'; return d; })}>
-                  <Icon name={icon} size={26} stroke={2.5} />
-                  {label}
-                </button>
-              ))}
-            </div>
-            <p className="small muted">{entry.gefuehl === 'leicht' ? 'Dann nächstes Mal etwas mehr Gewicht oder eine kleinere Leiste.' : entry.gefuehl === 'hart' ? 'Gut am Limit. Achte auf volle Pausen und saubere Ausführung.' : 'Merkt sich die App und zeigt es dir beim nächsten Mal.'}</p>
-          </section>
-          <div className="stack" style={{ marginTop: 'auto', gap: 6 }}>
-            {next && <span className="small muted">Als Nächstes: {next}</span>}
-            <button className="btn" disabled={!entry.gefuehl} onClick={goNext}>
-              {next ? 'Weiter' : 'Training abschließen'}
-            </button>
-            <button className="btn ghost" onClick={() => { update((d) => { d.entries[d.current].feedback = 'gleich'; return d; }); setTimeout(goNext, 0); }}>Überspringen</button>
-          </div>
-        </div>
-      )}
-
-      {draft.phase === 'feedback' && V.schmerz && (
-        <div className="stack" style={{ gap: 14, flex: 1 }}>
-          <section className="card stack" style={{ gap: 14 }}>
-            <h2 style={{ fontSize: 22 }}>Geschafft! Wie hat sich der Rücken angefühlt?</h2>
-            <div className="grid3" style={{ gap: 8 }}>
-              {([['besser', 'Besser', 'up'], ['gleich', 'Gleich', 'equal'], ['schlimmer', 'Schlimmer', 'down']] as const).map(([k, label, icon]) => (
-                <button key={k} className="chip" aria-pressed={entry.feedback === k} style={{ height: 92, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6 }}
-                  onClick={() => update((d) => { d.entries[d.current].feedback = k; return d; })}>
-                  <Icon name={icon} size={26} stroke={2.5} />
-                  {label}
-                </button>
-              ))}
-            </div>
+            <h2>Wie fühlt sich dein Rücken an?</h2>
+            <RueckenGefuehl wert={entry.feedback} onWahl={abschliessen} />
             {entry.schmerzWert === undefined ? (
-              <button className="btn ghost" style={{ justifyContent: 'flex-start', padding: 0 }}
-                onClick={() => update((d) => { d.entries[d.current].schmerzWert = 0; return d; })}>Optional: Schmerz genauer angeben</button>
+              <button className="btn ghost" onClick={schmerzAngeben}>Schmerz genauer angeben</button>
             ) : (
               <div className="stack">
                 <PainSlider value={entry.schmerzWert} onChange={(v) => update((d) => { d.entries[d.current].schmerzWert = v; return d; })} />
@@ -619,28 +716,33 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
           {entry.feedback === 'schlimmer' && (
             <p className="notice warn" role="status">Danke, dass du ehrlich bist. Wenn das öfter passiert, pausiert BackUp die Übung für dich – du kannst sie jederzeit wieder aktivieren.</p>
           )}
-          <div className="stack" style={{ marginTop: 'auto', gap: 6 }}>
-            {next && <span className="small muted">Als Nächstes: {next}</span>}
-            <button className="btn" disabled={!entry.feedback} onClick={goNext}>
-              {next ? 'Weiter' : unit.abschluss ? 'Weiter zum Abschluss' : 'Training abschließen'}
-            </button>
-          </div>
+          {entry.feedback && <div className="unten-fest"><button className="btn" onClick={() => abschluss()}>{next ? `Weiter: ${next}` : 'Weiter'}</button></div>}
         </div>
       )}
 
-      {confirmExit && (
-        <div className="celebrate-backdrop" onClick={() => setConfirmExit(false)}>
-          <div className="celebrate" role="dialog" aria-modal="true" aria-labelledby="exit-title" onClick={(e) => e.stopPropagation()} style={{ animation: 'none' }}>
-            <h2 id="exit-title">Training unterbrechen?</h2>
-            <p className="muted">Du kannst später genau hier weitermachen.</p>
-            <button className="btn" onClick={() => { saveDraft(draft); app.pop(); }}>Später weitermachen</button>
-            {hasDone(draft) && (
-              <button className="btn secondary" onClick={() => update((d) => ({ ...d, phase: 'summary' }))}>Jetzt beenden und speichern</button>
-            )}
-            <button className="btn ghost" onClick={() => { clearDraft(); app.pop(); }}>{draft.sessionId ? 'Neue Sätze verwerfen' : 'Training verwerfen'}</button>
-          </div>
+      {draft.phase === 'sets' && !zirkel && (
+        <div className="unten-fest">
+          {doneCount > 0 ? (
+            <div className="stack" style={{ gap: 8 }}>
+              <span className="small muted" style={{ textAlign: 'center' }}><b style={{ color: 'var(--ink)' }}>Wie fühlt sich dein Rücken an?</b> {[!isRouten && doneCount < entry.sets.length ? `${doneCount} von ${entry.sets.length} Sätzen` : '', next ? `weiter: ${next}` : ''].filter(Boolean).join(' · ')}</span>
+              <RueckenGefuehl wert={entry.feedback} fertig={isRouten || doneCount === entry.sets.length} onWahl={abschliessen} />
+              <button className="btn ghost" style={{ minHeight: 44, marginBottom: -8 }} onClick={schmerzAngeben}>Schmerz genauer angeben</button>
+            </div>
+          ) : entfernen ? (
+            <div className="grid2">
+              <button className="btn small secondary" style={{ width: '100%' }} onClick={() => setEntfernen(false)}>Behalten</button>
+              <button className="btn small dark" style={{ width: '100%' }} onClick={raus}>Rausnehmen</button>
+            </div>
+          ) : (
+            <div className={frei ? undefined : 'grid2'}>
+              {!frei && <button className="btn small secondary" style={{ width: '100%' }} onClick={skip}>Heute auslassen</button>}
+              <button className="btn small secondary" style={{ width: '100%' }} onClick={() => (frei ? raus() : setEntfernen(true))}>Rausnehmen</button>
+            </div>
+          )}
         </div>
       )}
+
+      {beendenDialog}
     </div>
   );
 }
@@ -653,6 +755,8 @@ function StartView({ unit, units, sessions, exById, activeIdx, onStart }: {
   const [mode, setMode] = useState<Draft['mode']>('normal');
   const [offen, setOffen] = useState<number | null>(null);
   const finger = unit.fingerEinheit ? fingerWarnung(units, sessions).text : null;
+  const offenId = offenerDraft()?.unitId;
+  const anderes = offenId && offenId !== unit.id ? (offenId === FREI ? freiesTraining() : units.find((u) => u.id === offenId)) : undefined;
 
   return (
     <div className="screen">
@@ -660,12 +764,9 @@ function StartView({ unit, units, sessions, exById, activeIdx, onStart }: {
         <button className="icon-btn" aria-label="Zurück" onClick={app.pop}>
           <Icon name="back" size={20} stroke={2.5} />
         </button>
-        <span className="small muted" style={{ fontWeight: 600 }}>Training</span>
+        <span className="small muted" style={{ fontWeight: 600 }}>{unit.dauerMin ? `ca. ${unit.dauerMin} min` : 'Training'}</span>
       </div>
-      <div>
-        <h1 style={{ fontSize: 30 }}>{unit.name}</h1>
-        {unit.dauerMin && <p className="muted" style={{ fontSize: 16, marginTop: 4 }}>ca. {unit.dauerMin} Min.</p>}
-      </div>
+      <h1>{unit.name}</h1>
 
       <>
           <PunkteVorschau punkte={berechnePunkte(unit.items.filter((_, i) => activeIdx.includes(i)).map((it) => ({
@@ -673,6 +774,7 @@ function StartView({ unit, units, sessions, exById, activeIdx, onStart }: {
           })), unit.items.map((it) => exById(it.exerciseId)).filter((e): e is Exercise => !!e))} />
           {unit.hinweis && <p className="notice peach">{unit.hinweis}</p>}
           {finger && <p className="notice warn" role="status">{finger}</p>}
+          {anderes && <p className="notice warn" role="status">„{anderes.name}“ ist noch offen und wird verworfen, wenn du hier startest.</p>}
 
           <section className="card stack" style={{ gap: 12 }}>
             {unit.items.map((v, i) => {
@@ -697,30 +799,18 @@ function StartView({ unit, units, sessions, exById, activeIdx, onStart }: {
             })}
           </section>
 
-          <details className="card" style={{ padding: '12px 16px' }}>
-            <summary style={{ fontWeight: 700, cursor: 'pointer', minHeight: 32 }}>Grundregeln</summary>
+          <details className="card klapp">
+            <summary>Grundregeln</summary>
             <ul className="stack" style={{ gap: 8, paddingLeft: 18, marginTop: 8, fontSize: 15, lineHeight: 1.45 }}>
               {[...V.grundregeln, ...(V.regelAbsteigen && !unit.items.some((i) => exById(i.exerciseId)?.messart === 'routen') ? [V.regelAbsteigen] : [])].map((r) => <li key={r}>{r}</li>)}
             </ul>
           </details>
 
           {!unit.keinZirkel && (
-            <section className="stack" style={{ gap: 8 }}>
-              <span className="label">Wie möchtest du trainieren?</span>
-              <div className="grid2" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                {([['normal', 'Normal', 'Übung für Übung'], ['zirkel', 'Zirkel', 'Runde für Runde']] as const).map(([k, label, sub]) => (
-                  <button key={k} className="chip" aria-pressed={mode === k} onClick={() => setMode(k)}
-                    style={{ height: 72, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
-                    <span style={{ fontWeight: 700 }}>{label}</span>
-                    <span style={{ fontSize: 13, opacity: 0.8 }}>{sub}</span>
-                  </button>
-                ))}
-              </div>
-              {mode === 'zirkel' && <p className="small muted">Je ein Satz jeder Übung, dann die nächste Runde.</p>}
-            </section>
+            <Segmente label="Ablauf" wert={mode} onChange={setMode} optionen={[{ id: 'normal', name: 'Übung für Übung' }, { id: 'zirkel', name: 'Als Zirkel' }]} />
           )}
 
-          <div className="stack" style={{ marginTop: 'auto' }}>
+          <div className="stack unten-fest">
             {activeIdx.length === 0 && <p className="small muted">Alle Übungen dieses Trainings sind gerade pausiert.</p>}
             <button className="btn" disabled={activeIdx.length === 0} onClick={() => onStart(unit.keinZirkel ? 'normal' : mode)}>Los geht’s</button>
           </div>
@@ -782,77 +872,44 @@ function AbschlussView({ id, settings, checked, onToggle, onDone }: {
   );
 }
 
-function RoutenView({ entry, ex, schwelle, onAdd, onRemoveLast, onFinish, onSkip }: {
-  entry: DraftEntry; ex: Exercise; schwelle: number; onAdd: (werte: Record<string, ParamWert>) => void; onRemoveLast: () => void; onFinish: () => void; onSkip: () => void;
-}) {
-  if (V.routen.param === 'grad') return <GradView entry={entry} ex={ex} onAdd={onAdd} onRemoveLast={onRemoveLast} onFinish={onFinish} onSkip={onSkip} />;
-  return <SchmerzRoutenView entry={entry} schwelle={schwelle} onAdd={(schmerz) => onAdd({ schmerz })} onRemoveLast={onRemoveLast} onFinish={onFinish} onSkip={onSkip} />;
-}
-
-/** LOCKED: jeden Boulder bzw. jede Route mit Grad und Top/Versuch eintragen. */
-function GradView({ entry, ex, onAdd, onRemoveLast, onFinish, onSkip }: {
-  entry: DraftEntry; ex: Exercise; onAdd: (werte: Record<string, ParamWert>) => void; onRemoveLast: () => void; onFinish: () => void; onSkip: () => void;
-}) {
-  const skala = V.routen.skala?.(ex.name) ?? [];
-  const route = /route/i.test(ex.name);
-  const [top, setTop] = useState(true);
-  const tops = entry.sets.filter((s) => s.werte?.top !== 'nein').length;
+/** „Besser / Gleich / Schlimmer“: ein Tipp schließt die Übung ab. */
+function RueckenGefuehl({ wert, fertig = false, onWahl }: { wert: SchmerzVeraenderung | undefined; fertig?: boolean; onWahl: (f: SchmerzVeraenderung) => void }) {
   return (
-    <div className="stack" style={{ gap: 14, flex: 1 }}>
-      <section className="card spread" style={{ gap: 4 }}>
-        <div className="stack" style={{ gap: 2 }}>
-          <span className="display" style={{ fontWeight: 800, fontSize: 48, lineHeight: 1 }}>{entry.sets.length}</span>
-          <span className="muted small">{route ? 'Routen' : 'Boulder'} eingetragen</span>
-        </div>
-        <div className="stack" style={{ gap: 2, alignItems: 'flex-end' }}>
-          <span className="display" style={{ fontWeight: 800, fontSize: 30, lineHeight: 1, color: 'var(--orange)' }}>{tops}</span>
-          <span className="muted small">{route ? 'durchgestiegen' : 'Tops'}</span>
-        </div>
-      </section>
-
-      <section className="card stack" style={{ gap: 10 }}>
-        <div className="grid2" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-          <button className="chip" aria-pressed={top} onClick={() => setTop(true)}>{route ? 'Durchstieg' : 'Top'}</button>
-          <button className="chip" aria-pressed={!top} onClick={() => setTop(false)}>Versuch</button>
-        </div>
-        <span className="small muted">Grad antippen zum Eintragen:</span>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 6 }}>
-          {skala.map((g) => (
-            <button key={g} className="chip" style={{ minHeight: 44, padding: 0, fontSize: 14 }} aria-label={`${g} ${top ? 'Top' : 'Versuch'} eintragen`}
-              onClick={() => onAdd({ grad: g, top: top ? 'ja' : 'nein' })}>{g}</button>
-          ))}
-        </div>
-        <button className="btn ghost small" onClick={() => onAdd({ top: top ? 'ja' : 'nein' })}>Ohne Grad eintragen</button>
-      </section>
-
-      {entry.sets.length > 0 && (
-        <div className="stack" style={{ gap: 6 }}>
-          {entry.sets.map((s, i) => (
-            <div key={i} className="spread small" style={{ padding: '4px 4px' }}>
-              <span>{route ? 'Route' : 'Boulder'} {i + 1}{s.werte?.grad ? ` · ${s.werte.grad}` : ''}</span>
-              <span className="muted">{s.werte?.top === 'nein' ? 'Versuch' : route ? 'Durchstieg' : 'Top'}</span>
-            </div>
-          ))}
-          <button className="btn ghost small" style={{ alignSelf: 'flex-start' }} onClick={onRemoveLast}>Letzten Eintrag entfernen</button>
-        </div>
-      )}
-
-      <div className="stack" style={{ marginTop: 'auto' }}>
-        <button className="btn secondary" disabled={entry.sets.length === 0} onClick={onFinish}>Fertig</button>
-        {entry.sets.length === 0 && <button className="btn ghost" onClick={onSkip}>Heute auslassen</button>}
-      </div>
+    <div className="grid3 gefuehl" style={{ gap: 8 }} role="group" aria-label="Wie fühlt sich dein Rücken an?">
+      {([['besser', 'Besser', 'up'], ['gleich', 'Gleich', 'equal'], ['schlimmer', 'Schlimmer', 'down']] as const).map(([k, label, icon]) => (
+        <button key={k} className={fertig ? 'chip fertig' : 'chip'} aria-pressed={wert === k} onClick={() => onWahl(k)}>
+          <Icon name={icon} size={20} stroke={2.5} />{label}
+        </button>
+      ))}
     </div>
   );
 }
 
-function SchmerzRoutenView({ entry, schwelle, onAdd, onRemoveLast, onFinish, onSkip }: {
-  entry: DraftEntry; schwelle: number; onAdd: (schmerz: number) => void; onRemoveLast: () => void; onFinish: () => void; onSkip: () => void;
-}) {
+/** Werte, die einmal pro Übung gelten. Auswahlen sofort sichtbar, der Rest eingeklappt mit kurzer Zusammenfassung. */
+function EinmalWerte({ params, werte, onChange }: { params: ParamDef[]; werte: Record<string, ParamWert>; onChange: (id: string, v: ParamWert | undefined) => void }) {
+  const auswahl = params.filter((p) => p.typ === 'auswahl');
+  const rest = params.filter((p) => p.typ !== 'auswahl');
+  const kurz = rest.filter((p) => werte[p.id] !== undefined).map((p) => `${String(werte[p.id]).replace('.', ',')}${p.einheit ? ` ${p.einheit}` : ''}`).join(' · ');
+  return (
+    <>
+      {auswahl.map((p) => <ParamInput key={p.id} p={p} value={werte[p.id]} onChange={(v) => onChange(p.id, v)} />)}
+      {rest.length > 0 && (
+        <details className="card klapp">
+          <summary><span className="kuerzen">{rest.map((p) => p.name).join(', ')}{kurz && <span className="muted" style={{ fontWeight: 500 }}> · {kurz}</span>}</span></summary>
+          <div className="stack" style={{ paddingTop: 10 }}>{rest.map((p) => <ParamInput key={p.id} p={p} value={werte[p.id]} onChange={(v) => onChange(p.id, v)} />)}</div>
+        </details>
+      )}
+    </>
+  );
+}
+
+/** Klettern: jede geschaffte Route mit dem Schmerzwert danach. */
+function RoutenView({ entry, schwelle, onAdd, onRemoveLast }: { entry: DraftEntry; schwelle: number; onAdd: (schmerz: number) => void; onRemoveLast: () => void }) {
   const [frage, setFrage] = useState(false);
   const werte = entry.sets.map((s) => Number(s.werte?.schmerz ?? 0));
   const zuViel = werte.length > 0 && werte[werte.length - 1] >= schwelle;
   return (
-    <div className="stack" style={{ gap: 14, flex: 1 }}>
+    <div className="stack" style={{ gap: 14 }}>
       <section className="card stack" style={{ alignItems: 'center', gap: 4 }}>
         <span className="display" style={{ fontWeight: 800, fontSize: 56, lineHeight: 1 }}>{werte.length}</span>
         <span className="muted">{werte.length === 1 ? 'Route geschafft' : 'Routen geschafft'}</span>
@@ -885,19 +942,8 @@ function SchmerzRoutenView({ entry, schwelle, onAdd, onRemoveLast, onFinish, onS
           <button className="btn ghost small" style={{ alignSelf: 'flex-start' }} onClick={onRemoveLast}>Letzte Route entfernen</button>
         </div>
       )}
-
-      <div className="stack" style={{ marginTop: 'auto' }}>
-        <button className="btn secondary" disabled={werte.length === 0} onClick={onFinish}>Fertig mit Klettern</button>
-        {werte.length === 0 && <button className="btn ghost" onClick={onSkip}>Heute nicht klettern</button>}
-      </div>
     </div>
   );
-}
-
-function LetztesMal({ gefuehl }: { gefuehl: Gefuehl | undefined }) {
-  if (!gefuehl) return null;
-  const text = { leicht: 'Letztes Mal leicht – heute etwas mehr?', passt: 'Letztes Mal: passte gut.', hart: 'Letztes Mal hart – Last halten, sauber bleiben.' }[gefuehl];
-  return <p className="small" style={{ marginTop: 4, color: 'var(--orange-dark)', fontWeight: 600 }}>{text}</p>;
 }
 
 function PausedHint({ unit, exById }: { unit: Unit; exById: (id: string) => Exercise | undefined }) {
@@ -1149,9 +1195,9 @@ function HoldTimer({ target, onStop }: { target: number; onStop: (sec: number) =
   );
 }
 
-function Summary({ unit, result, draft, gewinn }: { unit: Unit; result: SaveResult | 'empty' | null; draft: Draft; gewinn: { punkte: Punkte; vorher: Punkte } | null }) {
+function Summary({ unit, units, exercises, sessionId, result, draft, gewinn }: { unit: Unit; units: Unit[]; exercises: Exercise[]; sessionId: string; result: SaveResult | 'empty' | null; draft: Draft; gewinn: { punkte: Punkte; vorher: Punkte } | null }) {
   const app = useApp();
-  const minutes = Math.max(1, Math.round((Date.now() - draft.startedAt) / 60000));
+  const [minutes] = useState(() => Math.max(1, Math.round((draft.dauerVorher ?? 0) / 60 + (Date.now() - draft.startedAt) / 60000)));
   return (
     <div className="screen" style={{ justifyContent: 'center' }}>
       {result === null && <p className="muted" style={{ textAlign: 'center' }}>Einen Moment …</p>}
@@ -1169,16 +1215,64 @@ function Summary({ unit, result, draft, gewinn }: { unit: Unit; result: SaveResu
           </div>
           <h1 style={{ textAlign: 'center' }}>Stark gemacht!</h1>
           <p className="muted" style={{ textAlign: 'center', fontSize: 16 }}>{unit.name} · {minutes} Min.{draft.mode === 'zirkel' ? ' · Zirkel' : ''}</p>
+          <Merken unit={unit} units={units} exercises={exercises} draft={draft} sessionId={sessionId} minuten={minutes} />
           {gewinn && <PunkteGewinn {...gewinn} />}
           {result.paused.map((p) => (
             <p key={p.exercise.id} className="notice warn">
               <b>{p.exercise.name}</b> pausiert, weil sie zuletzt Schmerzen verursacht hat. Du kannst sie jederzeit wieder aktivieren.
             </p>
           ))}
-          <button className="btn" onClick={() => app.setTab('start')}>Fertig</button>
+          <div className="unten-fest"><button className="btn" onClick={() => app.setTab('start')}>Fertig</button></div>
         </>
       )}
     </div>
+  );
+}
+
+/** Nach einem freien oder umgebauten Training: für nächstes Mal speichern. */
+function Merken({ unit, units, exercises, draft, sessionId, minuten }: { unit: Unit; units: Unit[]; exercises: Exercise[]; draft: Draft; sessionId: string; minuten: number }) {
+  const frei = unit.id === FREI;
+  const exById = (id: string) => exercises.find((e) => e.id === id);
+  // Frei: was gemacht wurde. Sonst: der Plan ohne rausgenommene und mit ergänzten Übungen.
+  const [items] = useState(() => (draft.items ?? unit.items).filter((_, i) => {
+    const e = draft.entries[i];
+    if (!e) return !frei;
+    return !e.entfernt && (!frei || e.sets.some((s) => s.done));
+  }).map((it) => ({ ...it })));
+  const [geaendert] = useState(() => frei || items.map((i) => `${i.exerciseId}:${i.saetze}`).join() !== unit.items.map((i) => `${i.exerciseId}:${i.saetze}`).join());
+  const [name, setName] = useState(frei ? 'Mein Training' : `${unit.name} (meins)`);
+  const [fertig, setFertig] = useState<string | null>(null);
+  if (fertig) return <p className="notice peach" role="status">{fertig}</p>;
+  if (!geaendert || items.length === 0) return null;
+
+  const neu = async () => {
+    const id = newId();
+    await db.transaction('rw', [db.units, db.sessions], async () => {
+      await db.units.put({
+        id, name: name.trim(), vordefiniert: false, gruppe: 'eigene', items, reihenfolge: Math.max(0, ...units.map((u) => u.reihenfolge)) + 1, inRotation: false,
+        ...(frei ? {} : { abschluss: unit.abschluss, hinweis: unit.hinweis }),
+        dauerMin: Math.max(5, Math.round((frei ? minuten : unit.dauerMin ?? minuten) / 5) * 5),
+        fingerEinheit: !!unit.fingerEinheit || items.some((i) => istFingerHart(exById(i.exerciseId))), keinZirkel: items.some((i) => exById(i.exerciseId)?.messart === 'routen') || unit.keinZirkel
+      });
+      // Umgebaute Trainings bleiben im Verlauf beim Original, damit die Reihenfolge des Rücken-Plans stimmt
+      if (frei) await db.sessions.update(sessionId, { unitId: id, unitName: undefined });
+    });
+    setFertig(`„${name.trim()}“ ist gespeichert. Du findest es bei den Trainings unter „Eigene“.`);
+  };
+  if (!frei && !unit.vordefiniert) {
+    return (
+      <section className="card stack" aria-label="Training speichern">
+        <p style={{ fontWeight: 600 }}>Du hast „{unit.name}“ umgebaut.</p>
+        <button className="btn secondary" onClick={async () => { await db.units.update(unit.id, { items }); setFertig('Übernommen. Nächstes Mal startet es genau so.'); }}>Für nächstes Mal übernehmen</button>
+      </section>
+    );
+  }
+  return (
+    <section className="card stack" aria-label="Training speichern">
+      <label htmlFor="merken-name" style={{ fontWeight: 600 }}>{frei ? 'Nächstes Mal wieder?' : 'So umgebaut behalten?'}</label>
+      <input id="merken-name" className="input" value={name} onChange={(e) => setName(e.target.value)} />
+      <button className="btn secondary" disabled={!name.trim()} onClick={neu}>Als Training speichern</button>
+    </section>
   );
 }
 

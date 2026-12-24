@@ -25,6 +25,13 @@ const EXERCISES: SeedExercise[] = [
   ...LOCKED_EXERCISES.filter((e) => !SEED_EXERCISES.some((b) => b.id === e.id)).map((e) => ({ ...e, kategorie: kategorieVon(e.kategorie) }))
 ];
 
+// In BackUp heißt die Kategorie nur „Bouldern“, deshalb stehen die Finger-Übungen hier einzeln
+const FINGER = [
+  'haengen_griffbrett', 'hangboard_frei', 'loading_pin_erhoeht', 'loading_pin_boden', 'max_hangs', 'density_hangs', 'sloper_hang',
+  'pinch_block', 'plate_pinch', 'einarmig_haengen', 'pinch_haengen', 'einarmig_block',
+  ...LOCKED_EXERCISES.filter((e) => e.kategorie.split('+').includes('finger')).map((e) => e.id)
+];
+
 const UNITS = [
   ...SEED_UNITS.map((u) => ({ ...u, gruppe: 'ruecken' })),
   ...LOCKED_UNITS.map((u) => ({ ...u, reihenfolge: u.reihenfolge + 100 }))
@@ -36,8 +43,8 @@ export const BACKUP: Variant = {
   dbName: 'backup-training',
   speicher: 'backup',
   punkteArten: [
-    { id: 'gesundheit', name: 'Gesundheit', farbe: '#3E8E41', hell: '#DDEBDD', icon: 'leaf' },
-    { id: 'bouldern', name: 'Bouldern', farbe: '#E2550B', hell: '#FFE3CC', icon: 'mountain' }
+    { id: 'gesundheit', name: 'Gesundheit', farbe: 'var(--p-gesundheit)', hell: 'var(--p-gesundheit-hell)', icon: 'leaf' },
+    { id: 'bouldern', name: 'Bouldern', farbe: 'var(--p-bouldern)', hell: 'var(--p-bouldern-hell)', icon: 'mountain' }
   ],
   anteil: (k) => {
     if (k === 'bouldern') return { gesundheit: 0, bouldern: 1 };
@@ -60,6 +67,7 @@ export const BACKUP: Variant = {
     { wert: 'beide', name: 'Beides', passt: (k) => k === 'beide' }
   ],
   standardKategorie: 'gesundheit',
+  fingerUebungen: FINGER,
   exercises: EXERCISES,
   units: UNITS,
   achievements: BACKUP_ACHIEVEMENTS,

@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { Exercise, PainLog, Session, Unit } from '../types';
-import { addDays } from './dates';
+import type { Exercise, Session, Unit } from '../types';
 import { fingerWarnung, zielText } from './plan';
-import { nextUnit, schmerzarmeWochen } from './rules';
+import { nextUnit } from './rules';
 import { berechnePunkte, levelInfo, levelSchwelle, sessionPunkte } from './points';
 import { SEED_EXERCISES, SEED_UNITS } from '../seed';
 import { SEED_INTENSITAET } from '../seed-intensitaet';
@@ -44,24 +43,6 @@ describe('Punkte', () => {
     expect(levelInfo(24.5).level).toBe(1);
     expect(levelInfo(25).level).toBe(2);
     expect(levelInfo(80)).toEqual({ level: 3, imLevel: 5, spanne: 75, bisNaechstes: 70 });
-  });
-});
-
-const logs = (from: string, tage: number, stufe: number): PainLog[] =>
-  Array.from({ length: tage }, (_, i) => ({ datum: addDays(from, i), stufe }) as PainLog);
-
-describe('schmerzarmeWochen', () => {
-  const today = '2026-03-25'; // Mittwoch; letzte volle Woche beginnt am 16.03.
-  it('zählt volle Wochen in Folge mit Schmerz ≤ 2', () => {
-    expect(schmerzarmeWochen(logs('2026-02-23', 28, 2), today)).toBe(4);
-  });
-  it('bricht bei einem höheren Wert ab', () => {
-    const l = logs('2026-02-23', 28, 1);
-    l[21].stufe = 3; // 16.03., letzte volle Woche
-    expect(schmerzarmeWochen(l, today)).toBe(0);
-  });
-  it('braucht mindestens 4 Einträge pro Woche', () => {
-    expect(schmerzarmeWochen(logs('2026-03-16', 3, 0), today)).toBe(0);
   });
 });
 

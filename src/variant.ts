@@ -45,6 +45,8 @@ export interface Variant {
   /** Filter in der Übungsliste */
   kategorieFilter: { wert: string; name: string; passt: (k: Kategorie) => boolean }[];
   standardKategorie: Kategorie;
+  /** Finger-Übungen (für den Hinweis auf 48 h Pause) */
+  fingerUebungen: string[];
   exercises: SeedExercise[];
   units: Omit<Unit, 'vordefiniert'>[];
   achievements: AchievementDef[];

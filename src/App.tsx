@@ -5,26 +5,26 @@ import { CelebrationModal } from './components/ui';
 import type { Celebration } from './logic/engine';
 import { refresh } from './logic/engine';
 import { V } from './variant';
-import { loadDraft } from './screens/training-draft';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from './db';
+import { zeigeAussehen } from './logic/aussehen';
+import { offenerDraft } from './screens/training-draft';
 import { StartScreen } from './screens/StartScreen';
 import { TrainingScreen } from './screens/TrainingScreen';
-import { PainScreen, PainDiaryScreen } from './screens/PainScreen';
+import { PainScreen } from './screens/PainScreen';
 import { KategorieScreen } from './screens/KategorieScreen';
 import { UnitsScreen, UnitEditScreen } from './screens/UnitsScreen';
 import { ExercisesScreen, ExerciseEditScreen } from './screens/ExercisesScreen';
 import { HistoryScreen } from './screens/HistoryScreen';
-import { AchievementsScreen } from './screens/AchievementsScreen';
-import { MoreScreen } from './screens/MoreScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
-import { TestsScreen, TestEditScreen } from './screens/TestsScreen';
+import { TestEditScreen } from './screens/TestsScreen';
 
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'start', label: 'Start', icon: 'home' },
   { id: 'einheiten', label: 'Trainings', icon: 'list' },
-  ...(V.tests.length ? [{ id: 'tests' as Tab, label: 'Tests', icon: 'gauge' }] : []),
+  { id: 'uebungen', label: 'Übungen', icon: 'dumbbell' },
   { id: 'verlauf', label: 'Verlauf', icon: 'chart' },
-  { id: 'erfolge', label: 'Erfolge', icon: 'trophy' },
-  ...(V.tests.length ? [] : [{ id: 'mehr' as Tab, label: 'Mehr', icon: 'more' }])
+  { id: 'einstellungen', label: 'Einstellungen', icon: 'settings' }
 ];
 
 const VIEW_KEY = `${V.speicher}-ansicht`;
@@ -32,7 +32,8 @@ const VIEW_KEY = `${V.speicher}-ansicht`;
 function loadView(): { tab: Tab; stack: Route[] } | null {
   try {
     const v = JSON.parse(sessionStorage.getItem(VIEW_KEY) ?? 'null');
-    return v && typeof v.tab === 'string' && Array.isArray(v.stack) ? v : null;
+    // Reiter und Seiten aus älteren Versionen (Erfolge, Mehr …) gibt es nicht mehr
+    return v && TABS.some((t) => t.id === v.tab) && Array.isArray(v.stack) && !v.stack.some((r: { name: string }) => ['exercises', 'settings', 'mehr', 'painDiary'].includes(r.name)) ? v : null;
   } catch {
     return null;
   }
@@ -44,7 +45,7 @@ export function App({ initialCelebrations }: { initialCelebrations: Celebration[
   const [stack, setStack] = useState<Route[]>(() => {
     const view = loadView();
     if (view) return view.stack;
-    const draft = loadDraft();
+    const draft = offenerDraft();
     return draft ? [{ name: 'training', unitId: draft.unitId }] : [];
   });
   useEffect(() => {
@@ -67,6 +68,17 @@ export function App({ initialCelebrations }: { initialCelebrations: Celebration[
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, []);
+
+  // Design und Farbe; „Automatisch“ folgt dem Gerät
+  const settings = useLiveQuery(() => db.settings.get('main'), []);
+  useEffect(() => {
+    if (!settings) return;
+    zeigeAussehen(settings);
+    const hellDunkel = matchMedia('(prefers-color-scheme: dark)');
+    const neu = () => zeigeAussehen(settings);
+    hellDunkel.addEventListener('change', neu);
+    return () => hellDunkel.removeEventListener('change', neu);
+  }, [settings?.design, settings?.farbe]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Zurück-Taste (Android): innerhalb der App zurückgehen statt sie zu schließen
   const live = useRef({ tab, stackLen: stack.length, queueLen: queue.length });
@@ -120,11 +132,10 @@ export function App({ initialCelebrations }: { initialCelebrations: Celebration[
     <AppContext.Provider value={api}>
       <main style={{ display: top ? 'none' : undefined }}>
         {tab === 'start' && <StartScreen />}
-        {tab === 'tests' && <TestsScreen />}
         {tab === 'einheiten' && <UnitsScreen />}
+        {tab === 'uebungen' && <ExercisesScreen />}
         {tab === 'verlauf' && <HistoryScreen />}
-        {tab === 'erfolge' && <AchievementsScreen />}
-        {tab === 'mehr' && <MoreScreen />}
+        {tab === 'einstellungen' && <SettingsScreen />}
       </main>
 
       {!top && (
@@ -143,12 +154,8 @@ export function App({ initialCelebrations }: { initialCelebrations: Celebration[
           {r.name === 'training' && <TrainingScreen unitId={r.unitId} />}
           {r.name === 'pain' && <PainScreen datum={r.datum} />}
           {r.name === 'kategorie' && <KategorieScreen art={r.art} />}
-          {r.name === 'painDiary' && <PainDiaryScreen />}
           {r.name === 'unitEdit' && <UnitEditScreen unitId={r.unitId} />}
-          {r.name === 'exercises' && <ExercisesScreen />}
           {r.name === 'exerciseEdit' && <ExerciseEditScreen id={r.id} />}
-          {r.name === 'settings' && <SettingsScreen />}
-          {r.name === 'mehr' && <MoreScreen overlay />}
           {r.name === 'test' && <TestEditScreen testId={r.testId} />}
         </div>
       ))}

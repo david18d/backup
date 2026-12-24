@@ -209,19 +209,3 @@ export function hasPainFreeWeek(painLogs: PainLog[], today: string): boolean {
   }
   return false;
 }
-
-/**
- * Abgeschlossene Wochen in Folge (bis zur letzten vollen Woche), in denen der Tagesschmerz
- * höchstens `max` war – mit mindestens `minEintraege` Einträgen pro Woche.
- */
-export function schmerzarmeWochen(painLogs: PainLog[], today: string, max = 2, minEintraege = 4): number {
-  let w = addDays(weekStart(today), -7);
-  let n = 0;
-  for (;;) {
-    const end = addDays(w, 6);
-    const logs = painLogs.filter((p) => p.datum >= w && p.datum <= end);
-    if (logs.length < minEintraege || logs.some((p) => p.stufe > max)) return n;
-    n++;
-    w = addDays(w, -7);
-  }
-}

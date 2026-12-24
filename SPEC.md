@@ -35,7 +35,8 @@ Achievements sollen sie motivieren. Die App darf **für die Nutzerin nie technis
 2. **Training** (aktive Session)
    - Übung für Übung, Sätze abhaken, Werte vorausgefüllt mit Ziel bzw. letztem Wert
    - Timer für Halteübungen
-   - Nach jeder Übung: Schnellauswahl besser / gleich / schlimmer, optional Skalenwert
+   - Nach jeder Übung: besser / gleich / schlimmer, ein Tipp schließt sie ab; optional Skalenwert
+   - Unterwegs änderbar: Übungen und Sätze dazu oder weg; freies Training startet leer
    - Pausierte Übungen werden ausgegraut und übersprungen
 3. **Einheiten**
    - Liste der vordefinierten und eigenen Einheiten
@@ -47,8 +48,9 @@ Achievements sollen sie motivieren. Die App darf **für die Nutzerin nie technis
 5. **Verlauf**
    - Kalender bzw. Liste der Sessions
    - Diagramme: Schmerzverlauf (Tageswerte), Fortschritt pro Übung (z. B. Haltezeit, Wdh.)
-6. **Erfolge**: Achievements, gesperrte grau mit Fortschritt („7/10 Einheiten“)
-7. **Einstellungen**: Wochenziel, Schwellwerte, Sichern / Wiederherstellen
+   - Schmerztagebuch und Erfolge sind Bereiche im Verlauf
+   - Erfolge: Achievements, gesperrte grau mit Fortschritt („7/10 Einheiten“)
+6. **Einstellungen**: Aussehen (Design, Farbe, Startseite), Wochenziel, Schwellwerte, Sichern / Wiederherstellen
 
 ## Schmerzskala
 Schieberegler 0–10. Unter dem Regler steht immer die Beschreibung des aktuellen Werts; ungerade Werte zeigen „zwischen X und Y“.
@@ -89,7 +91,6 @@ Farbverlauf Grün → Gelb → Rot. Das tägliche Eintragen soll höchstens ~10 
 - Persönliche Bestleistung (pro Übung, z. B. längste Haltezeit, meiste Wdh.)
 - Schmerztagebuch 7 / 30 Tage in Folge geführt
 - Schmerzfreie Woche (alle Tageswerte ≤ 2)
-- Comeback-Fortschritt: Balken über z. B. 100 Einheiten / 52 Wochen bis „Bereit fürs Bouldern“
 - Neue beste Serie
 Das Freischalten wird mit einer kleinen Animation gefeiert. Achievements werden nie wieder entzogen, auch nicht, wenn eine Serie bricht.
 

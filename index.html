@@ -10,6 +10,15 @@
     <meta name="apple-mobile-web-app-title" content="%APP_NAME%" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <script>
+      // Gewähltes Aussehen schon vor dem ersten Bild setzen (sonst blitzt es hell auf)
+      try {
+        var a = JSON.parse(localStorage.getItem('backup-aussehen') || '{}');
+        var dunkel = a.design === 'auto' ? matchMedia('(prefers-color-scheme: dark)').matches : a.design === 'dunkel';
+        document.documentElement.dataset.design = dunkel ? 'dunkel' : a.design === 'schlicht' ? 'schlicht' : 'warm';
+        document.documentElement.dataset.farbe = a.farbe || 'orange';
+      } catch (e) { /* dann gilt der Standard */ }
+    </script>
     <title>%APP_NAME%</title>
   </head>
   <body>

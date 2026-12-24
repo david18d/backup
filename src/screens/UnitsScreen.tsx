@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useApp } from '../app-context';
 import { db, newId, loescheTraining } from '../db';
-import { zielText } from '../logic/plan';
-import { berechnePunkte } from '../logic/points';
-import { ExerciseList } from '../components/ExerciseList';
+import { neuesItem, zielText } from '../logic/plan';
+import { planPunkte } from '../logic/points';
+import { UebungWahl } from '../components/UebungWahl';
 import { PunkteChips } from '../components/Punkte';
 import { UebungenListe } from '../components/UebungenListe';
 import { IntensitaetBalken } from '../components/Intensitaet';
@@ -46,70 +46,87 @@ export function UnitsScreen() {
 
 const GRUPPEN_NAME: Record<string, string> = Object.fromEntries(GRUPPEN.map((g) => [g.id, g.name]));
 
-/** Trainings-Katalog mit Gruppen-Filter und Favoriten-Stern. */
+/** Trainings-Katalog als kompakte Liste; Antippen zeigt die Übungen. */
 function Katalog({ units, exercises, copy, createEmpty }: { units: Unit[]; exercises: Exercise[]; copy: (u: Unit) => void; createEmpty: () => void }) {
   const app = useApp();
   const favs = units.filter((u) => u.inRotation).length;
   const [filter, setFilter] = useState<string>(() => (favs > 0 ? 'fav' : 'alle'));
   const [offen, setOffen] = useState<string | null>(null);
-  const gruppen = [...GRUPPEN, { id: 'eigene', name: 'Eigene' }];
-  const sichtbar = units.filter((u) => filter === 'alle' || (filter === 'fav' ? u.inRotation : (u.gruppe ?? 'eigene') === filter));
+  const gruppeVon = (u: Unit) => (GRUPPEN_NAME[u.gruppe ?? ''] ? u.gruppe! : 'eigene');
+  const gruppen = [...GRUPPEN, { id: 'eigene', name: 'Eigene' }].filter((g) => units.some((u) => gruppeVon(u) === g.id));
+  const filterChips = [{ id: 'fav', name: 'Favoriten' }, { id: 'alle', name: 'Alle' }, ...gruppen];
+  const abschnitte = filter === 'fav'
+    ? [{ id: 'fav', name: '', liste: units.filter((u) => u.inRotation) }]
+    : gruppen.filter((g) => filter === 'alle' || filter === g.id).map((g) => ({ ...g, name: filter === 'alle' ? g.name : '', liste: units.filter((u) => gruppeVon(u) === g.id) }));
+
+  const stern = (u: Unit) => (
+    <button className="icon-btn blass" aria-label={u.inRotation ? `${u.name} aus Favoriten entfernen` : `${u.name} als Favorit markieren`} aria-pressed={u.inRotation}
+      style={{ color: u.inRotation ? 'var(--orange)' : 'var(--soft)' }} onClick={() => db.units.update(u.id, { inRotation: !u.inRotation })}>
+      <Icon name="star" size={22} filled={u.inRotation} />
+    </button>
+  );
+  const meta = (u: Unit) => <>{u.dauerMin ? `${u.dauerMin} min · ` : ''}{u.items.length} {u.items.length === 1 ? 'Übung' : 'Übungen'} <span className={offen === u.id ? 'pfeil auf' : 'pfeil'} style={{ display: 'inline-flex', verticalAlign: '-1px' }}><Icon name="chevron" size={11} /></span></>;
+  const aendern = (u: Unit) => (u.vordefiniert
+    ? <button className="btn small secondary" style={{ width: '100%' }} onClick={() => copy(u)}><Icon name="copy" size={18} /> Kopieren und anpassen</button>
+    : (
+      <div className="grid2">
+        <button className="btn small secondary" style={{ width: '100%' }} onClick={() => app.push({ name: 'unitEdit', unitId: u.id })}><Icon name="edit" size={18} /> Bearbeiten</button>
+        <button className="btn small secondary" style={{ width: '100%' }} onClick={() => copy(u)}><Icon name="copy" size={18} /> Kopieren</button>
+      </div>
+    ));
+
+  const zeile = (u: Unit) => {
+    const auf = offen === u.id;
+    return (
+      <div key={u.id}>
+        <div className="zeile">
+          <button className="grow blank" aria-expanded={auf} aria-label={`Übungen von ${u.name}`} onClick={() => setOffen(auf ? null : u.id)}>
+            <span className="titel">{u.name}</span>
+            <span className="small muted">{meta(u)}</span>
+          </button>
+          {stern(u)}
+          <button className="icon-btn los" aria-label={`${u.name} starten`} disabled={u.items.length === 0} onClick={() => app.push({ name: 'training', unitId: u.id })}>
+            <Icon name="play" size={18} filled />
+          </button>
+        </div>
+        {auf && (
+          <div className="stack" style={{ gap: 12, paddingBottom: 14 }}>
+            <PunkteChips punkte={planPunkte(u.items, exercises)} />
+            {u.items.length > 0 ? <UebungenListe unit={u} exercises={exercises} /> : <p className="small muted">Noch keine Übungen.</p>}
+            {aendern(u)}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
     <div className="screen">
-      <h1>Trainings</h1>
-      <p className="muted" style={{ fontSize: 15, lineHeight: 1.45 }}>Markier deine Trainings mit dem Stern. Favoriten schlägt dir die App abwechselnd als „Nächstes Training“ vor.</p>
-      <div className="row chip-scroll" style={{ gap: 6 }}>
-        <button className="chip" style={{ minHeight: 38, fontSize: 13, whiteSpace: 'nowrap' }} aria-pressed={filter === 'fav'} onClick={() => setFilter('fav')}>★ Favoriten ({favs})</button>
-        <button className="chip" style={{ minHeight: 38, fontSize: 13 }} aria-pressed={filter === 'alle'} onClick={() => setFilter('alle')}>Alle</button>
-        {gruppen.filter((g) => units.some((u) => (u.gruppe ?? 'eigene') === g.id)).map((g) => (
-          <button key={g.id} className="chip" style={{ minHeight: 38, fontSize: 13, whiteSpace: 'nowrap' }} aria-pressed={filter === g.id} onClick={() => setFilter(g.id)}>{g.name}</button>
-        ))}
+      <div className="spread">
+        <h1>Trainings</h1>
+        <button className="btn small secondary" aria-label="Eigenes Training erstellen" onClick={createEmpty}><Icon name="plus" size={18} /> Neu</button>
       </div>
-      {sichtbar.length === 0 && filter === 'fav' && (
-        <p className="notice peach">Noch keine Favoriten. Tipp bei „Alle“ auf den Stern neben einem Training.</p>
-      )}
-      {sichtbar.map((u) => {
-        const names = u.items.map((i) => exercises.find((e) => e.id === i.exerciseId)?.name).filter(Boolean);
-        const punkte = berechnePunkte(u.items.map((i) => ({ exerciseId: i.exerciseId, schmerzVeraenderung: 'gleich' as const, saetze: Array.from({ length: i.saetze }, () => ({})) })), exercises);
-        const auf = offen === u.id;
-        return (
-          <section key={u.id} className="card stack" style={{ gap: 10 }}>
-            <div className="spread" style={{ alignItems: 'flex-start' }}>
-              <button style={{ all: 'unset', cursor: 'pointer', minWidth: 0, flex: 1 }} aria-expanded={auf} aria-label={`Übungen von ${u.name}`}
-                onClick={() => u.items.length && setOffen(auf ? null : u.id)}>
-                <span className="eyebrow">{GRUPPEN_NAME[u.gruppe ?? ''] ?? 'Eigenes'}{u.dauerMin ? ` · ${u.dauerMin} min` : ''}</span>
-                <h3 className="display" style={{ fontSize: 22, textTransform: 'uppercase', marginTop: 2 }}>{u.name}</h3>
-                {!auf && <p className="small muted" style={{ marginTop: 4, lineHeight: 1.4 }}>{names.join(' · ') || 'Noch keine Übungen'}</p>}
-                {u.items.length > 0 && <p className="small" style={{ marginTop: 4, color: 'var(--orange)', fontWeight: 600 }}>{auf ? 'Übungen zuklappen ▴' : `${u.items.length} ${u.items.length === 1 ? 'Übung' : 'Übungen'} ansehen ▾`}</p>}
-              </button>
-              <button className="icon-btn" aria-label={u.inRotation ? `${u.name} aus Favoriten entfernen` : `${u.name} als Favorit markieren`} aria-pressed={u.inRotation}
-                style={{ background: 'transparent', color: u.inRotation ? 'var(--orange)' : 'var(--soft)' }}
-                onClick={() => db.units.update(u.id, { inRotation: !u.inRotation })}>
-                <Icon name="star" size={26} filled={u.inRotation} />
-              </button>
-            </div>
-            {auf && <UebungenListe unit={u} exercises={exercises} />}
-            <PunkteChips punkte={punkte} />
-            <div className="row" style={{ gap: 8 }}>
-              <button className="btn small" style={{ flex: 1 }} disabled={u.items.length === 0} onClick={() => app.push({ name: 'training', unitId: u.id })}>Starten</button>
-              {!u.vordefiniert && <button className="icon-btn" aria-label="Bearbeiten" onClick={() => app.push({ name: 'unitEdit', unitId: u.id })}><Icon name="edit" size={18} /></button>}
-              <button className="icon-btn" aria-label={u.vordefiniert ? 'Als Vorlage kopieren' : 'Kopieren'} onClick={() => copy(u)}><Icon name="copy" size={18} /></button>
-            </div>
-          </section>
-        );
-      })}
-      <button className="btn secondary" onClick={createEmpty}><Icon name="plus" size={20} /> Eigenes Training erstellen</button>
+      <div className="row chip-scroll" style={{ gap: 6 }}>
+        {filterChips.map((g) => <button key={g.id} className="chip klein" aria-pressed={filter === g.id} onClick={() => setFilter(g.id)}>{g.name}</button>)}
+      </div>
+      {filter === 'fav' && favs === 0 && <p className="muted" style={{ fontSize: 15, lineHeight: 1.45 }}>Noch keine Favoriten. Tipp unter „Alle“ auf den Stern – die App schlägt dir deine Favoriten dann abwechselnd vor.</p>}
+      {abschnitte.filter((g) => g.liste.length > 0).map((g) => (
+        <section key={g.id} className="stack" style={{ gap: 8 }}>
+          {g.name && <span className="eyebrow">{g.name}</span>}
+          <div className="card liste">{g.liste.map(zeile)}</div>
+        </section>
+      ))}
     </div>
   );
 }
 
 export function UnitEditScreen({ unitId }: { unitId: string }) {
   const app = useApp();
-  const data = useLiveQuery(async () => ({ unit: await db.units.get(unitId), exercises: await db.exercises.toArray() }), [unitId]);
+  const data = useLiveQuery(async () => ({ unit: await db.units.get(unitId), units: await db.units.toArray(), exercises: await db.exercises.toArray(), sessions: await db.sessions.orderBy('datum').toArray() }), [unitId]);
   const [adding, setAdding] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   if (!data) return <div className="screen" />;
-  const { unit, exercises } = data;
+  const { unit, units, exercises, sessions } = data;
   if (!unit) return <div className="screen"><ScreenHeader onBack={app.pop} /><p>Dieses Training gibt es nicht mehr.</p></div>;
   if (unit.vordefiniert) {
     return <div className="screen"><ScreenHeader onBack={app.pop} /><p>Vorlagen können nicht bearbeitet werden. Kopiere sie, um sie anzupassen.</p></div>;
@@ -126,12 +143,8 @@ export function UnitEditScreen({ unitId }: { unitId: string }) {
     setItems(items);
   };
   const add = (ex: Exercise) => {
-    const item: UnitItem = { exerciseId: ex.id, saetze: ex.messart === 'routen' ? 0 : 3 };
-    if (ex.messart === 'zeit') item.zielSekunden = 20;
-    if (ex.messart === 'wdh') item.zielWdh = 10;
-    if (ex.messart === 'gewicht_wdh') { item.zielWdh = 10; item.zielGewicht = 5; }
-    if (ex.messart === 'gewicht_zeit') { item.zielSekunden = 10; item.zielGewicht = 0; }
-    setItems([...unit.items, item]);
+    const last = [...sessions].reverse().flatMap((x) => x.eintraege).find((e) => e.exerciseId === ex.id && e.saetze.length > 0);
+    setItems([...unit.items, neuesItem(ex, units, last)]);
     setAdding(false);
   };
 
@@ -177,10 +190,9 @@ export function UnitEditScreen({ unitId }: { unitId: string }) {
       </div>
 
       {adding ? (
-        <section className="card stack">
-          <div className="spread"><h3>Übung hinzufügen</h3><button className="icon-btn" style={{ background: 'var(--cream)' }} aria-label="Schließen" onClick={() => setAdding(false)}><Icon name="close" size={18} /></button></div>
-          <ExerciseList exercises={exercises.filter((e) => !e.geloescht)} onPick={add} icon="plus" />
-          <button className="btn ghost" onClick={() => app.push({ name: 'exerciseEdit' })}>Eigene Übung anlegen</button>
+        <section className="stack">
+          <div className="spread"><h2>Übung hinzufügen</h2><button className="icon-btn" aria-label="Schließen" onClick={() => setAdding(false)}><Icon name="close" size={18} /></button></div>
+          <UebungWahl exercises={exercises} sessions={sessions} ohne={unit.items.map((i) => i.exerciseId)} onPick={add} />
         </section>
       ) : (
         <button className="btn secondary" onClick={() => setAdding(true)}><Icon name="plus" size={20} /> Übung hinzufügen</button>

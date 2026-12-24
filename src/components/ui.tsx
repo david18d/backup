@@ -192,6 +192,12 @@ export function LineChart({ points, max, unit, emptyText, color = 'var(--orange)
 
 const CONFETTI_COLORS = ['var(--orange)', 'var(--accent-2)', 'var(--peach-line)', '#3E8E41', '#F5C211'];
 
+export function Konfetti({ anzahl }: { anzahl: number }) {
+  return Array.from({ length: anzahl }, (_, i) => (
+    <span key={i} className="confetti" aria-hidden="true" style={{ left: `${(i * 37) % 100}%`, background: CONFETTI_COLORS[i % 5], animationDelay: `${(i % 6) * 0.08}s` }} />
+  ));
+}
+
 export function CelebrationModal({ item, onClose }: { item: Celebration; onClose: () => void }) {
   useEffect(() => {
     const t = setTimeout(() => (document.getElementById('celebrate-ok') as HTMLButtonElement | null)?.focus(), 50);
@@ -200,9 +206,7 @@ export function CelebrationModal({ item, onClose }: { item: Celebration; onClose
   return (
     <div className="celebrate-backdrop" onClick={onClose}>
       <div className="celebrate" role="dialog" aria-modal="true" aria-labelledby="celebrate-title" onClick={(e) => e.stopPropagation()}>
-        {Array.from({ length: 18 }, (_, i) => (
-          <span key={i} className="confetti" aria-hidden="true" style={{ left: `${(i * 37) % 100}%`, background: CONFETTI_COLORS[i % 5], animationDelay: `${(i % 6) * 0.08}s` }} />
-        ))}
+        <Konfetti anzahl={18} />
         <div className="medal"><Icon name={item.icon} size={44} /></div>
         <h2 id="celebrate-title" style={{ fontSize: 24 }}>{item.titel}</h2>
         <p className="muted" style={{ fontSize: 16, lineHeight: 1.4 }}>{item.text}</p>

@@ -10,7 +10,9 @@ import '@fontsource/outfit/latin-700.css';
 import '@fontsource/outfit/latin-800.css';
 import './styles.css';
 import { App } from './App';
-import { ensureSeed } from './db';
+import { db, ensureSeed } from './db';
+import { startAnsicht } from './logic/geschenk';
+import { Geschenk } from './screens/GeschenkScreen';
 import { refresh } from './logic/engine';
 
 registerSW({ immediate: true });
@@ -22,11 +24,14 @@ async function start() {
   } catch {
     /* nicht schlimm */
   }
+  const ansicht = startAnsicht(!(await db.settings.get('main')));
   await ensureSeed();
   const celebrations = await refresh();
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
-      <App initialCelebrations={celebrations} />
+      <Geschenk start={ansicht}>
+        <App initialCelebrations={celebrations} />
+      </Geschenk>
     </StrictMode>
   );
 }

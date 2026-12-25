@@ -8,6 +8,7 @@ import { V } from './variant';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db';
 import { zeigeAussehen } from './logic/aussehen';
+import { istIosApp, randWischen } from './logic/randwischen';
 import { offenerDraft } from './screens/training-draft';
 import { StartScreen } from './screens/StartScreen';
 import { TrainingScreen } from './screens/TrainingScreen';
@@ -80,25 +81,40 @@ export function App({ initialCelebrations }: { initialCelebrations: Celebration[
     return () => hellDunkel.removeEventListener('change', neu);
   }, [settings?.design, settings?.farbe]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Zurück-Taste (Android): innerhalb der App zurückgehen statt sie zu schließen
+  // Zurück: innerhalb der App zurückgehen statt sie zu schließen
   const live = useRef({ tab, stackLen: stack.length, queueLen: queue.length });
   live.current = { tab, stackLen: stack.length, queueLen: queue.length };
   const backHandler = useRef<(() => boolean) | null>(null);
   const lastRootBack = useRef(0);
+  const [wischWeit, setWischWeit] = useState<number | null>(null);
   useEffect(() => {
-    history.replaceState({ backup: 'root' }, '');
-    history.pushState({ backup: 'guard' }, '');
-    const onPop = () => {
+    /** Einen Schritt zurück. false = hier geht es nicht weiter zurück */
+    const zurueck = (): boolean => {
       const { tab: t, stackLen, queueLen } = live.current;
-      let handled = true;
       if (queueLen > 0) setQueue((q) => q.slice(1));
       else if (backHandler.current?.()) { /* vom Bildschirm erledigt */ }
       else if (stackLen > 0) setStack((s) => s.slice(0, -1));
       else if (t !== 'start') { setTabState('start'); window.scrollTo(0, 0); }
-      else if (Date.now() - lastRootBack.current < 2500) handled = false;
-      else {
+      else return false;
+      return true;
+    };
+    // iPhone: eigene Geste. Ohne Einträge im Browser-Verlauf startet Safari seine langsame Zurück-Animation gar nicht erst.
+    if (istIosApp()) {
+      return randWischen({
+        kann: () => live.current.queueLen > 0 || live.current.stackLen > 0 || live.current.tab !== 'start',
+        zeige: setWischWeit,
+        zurueck
+      });
+    }
+    // Sonst (Zurück-Taste auf Android, Browser): ein Eintrag im Verlauf fängt das Zurück ab
+    history.replaceState({ backup: 'root' }, '');
+    history.pushState({ backup: 'guard' }, '');
+    const onPop = () => {
+      let handled = zurueck();
+      if (!handled && Date.now() - lastRootBack.current >= 2500) {
         lastRootBack.current = Date.now();
         setToastMsg('Zum Schließen nochmal zurück');
+        handled = true;
       }
       if (handled) history.pushState({ backup: 'guard' }, '');
       else history.back();
@@ -160,6 +176,9 @@ export function App({ initialCelebrations }: { initialCelebrations: Celebration[
         </div>
       ))}
 
+      {wischWeit !== null && (
+        <span className="wisch-pfeil" aria-hidden="true" data-genug={wischWeit >= 1} style={{ transform: `translate(${-52 + wischWeit * 64}px, -50%)` }}><Icon name="back" size={22} stroke={2.5} /></span>
+      )}
       {toastMsg && <div className="toast" role="status" style={top ? { bottom: 'calc(var(--safe-bottom) + 96px)' } : undefined}>{toastMsg}</div>}
       {queue.length > 0 && <CelebrationModal item={queue[0]} onClose={() => setQueue((q) => q.slice(1))} />}
     </AppContext.Provider>

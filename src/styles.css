@@ -337,3 +337,7 @@ textarea.input { min-height: 80px; resize: vertical; }
 .vergleich thead th { color: var(--muted); font-weight: 500; white-space: nowrap; padding-left: 14px; }
 .vergleich tbody th { display: flex; align-items: center; gap: 8px; text-align: left; font-weight: 600; }
 .vergleich tbody th svg { flex: none; }
+
+/* Pfeil beim Zurückwischen vom linken Rand; dunkel = weit genug */
+.wisch-pfeil { position: fixed; left: 0; top: 50%; z-index: 150; width: 48px; height: 48px; border-radius: 24px; display: flex; align-items: center; justify-content: center; background: var(--card); color: var(--ink); box-shadow: 0 0 0 1px var(--line); pointer-events: none; }
+.wisch-pfeil[data-genug='true'] { background: var(--ink); color: var(--on-ink); }

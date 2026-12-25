@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ANIMATIONEN } from '../animationen';
 import { BACKUP } from '../variants/backup';
+import { ABSCHLUSS } from '../seed';
 import { BODEN, OBEN, figurBei, ort, rundeSekunden, type Gelenk } from './figur';
 
 /** Diese Punkte müssen während der Übung liegen bleiben. */
@@ -39,8 +40,8 @@ describe('Animationen', () => {
       });
     });
   }
-  it('jede Übung ist animiert, jede Animation gehört zu einer Übung', () => {
-    const ids = BACKUP.exercises.map((e) => e.id);
+  it('jede Übung und jede Abschluss-Dehnung ist animiert, jede Animation wird gebraucht', () => {
+    const ids = [...BACKUP.exercises.map((e) => e.id), ...Object.values(ABSCHLUSS).flatMap((a) => a.schritte.map((s) => s.figur))];
     expect(ids.filter((id) => !ANIMATIONEN[id])).toEqual([]);
     expect(Object.keys(ANIMATIONEN).filter((id) => !ids.includes(id))).toEqual([]);
   });

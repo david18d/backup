@@ -232,26 +232,41 @@ export interface AbschlussSchritt {
   id: string;
   text: string;
   dauer: string;
+  erklaerung: string;
+  /** Animation dazu */
+  figur: string;
+  /** Geführter Timer: was nacheinander gehalten wird. Fehlt er, zählt man selbst (Wiederholungen). */
+  timer?: { name?: string; reps: number; hold: number }[];
   /** Nur nach Anleitung durch Physio – standardmäßig ausgeblendet */
   physio?: string;
 }
+
+const JE_SEITE_30 = [{ name: 'Links', reps: 1, hold: 30 }, { name: 'Rechts', reps: 1, hold: 30 }];
 
 export const ABSCHLUSS: Record<AbschlussId, { name: string; schritte: AbschlussSchritt[] }> = {
   C1: {
     name: 'Abschluss Rücken & Hüfte',
     schritte: [
-      { id: 'hueftbeuger', text: 'Hüftbeuger-Dehnung kniend', dauer: '30 s je Seite' },
-      { id: 'brust_wand', text: 'Brustdehnung an Wand oder Säule', dauer: '30 s' },
-      { id: 'nervengleiten', text: 'Nervengleiten Ischiasnerv (Slider)', dauer: '10 × je Bein', physio: 'nur nach Anleitung durch Physio' },
-      { id: 'mckenzie', text: 'McKenzie Press-up (Bauchlage, Oberkörper hochdrücken)', dauer: '10 ×', physio: 'nur wenn Physio Extension empfiehlt' }
+      { id: 'hueftbeuger', text: 'Hüftbeuger-Dehnung kniend', dauer: '30 s je Seite', figur: 'hueftbeuger_dehnung', timer: JE_SEITE_30,
+        erklaerung: 'Ein Knie am Boden, der andere Fuß steht vorn. Po anspannen und das Becken leicht nach vorn schieben, bis es vorn an der Hüfte des hinteren Beins zieht. Oberkörper bleibt aufrecht, kein Hohlkreuz.' },
+      { id: 'brust_wand', text: 'Brustdehnung an Wand oder Säule', dauer: '30 s je Seite', figur: 'brust_dehnung', timer: JE_SEITE_30,
+        erklaerung: 'Unterarm in Schulterhöhe an die Wand oder Säule legen. Oberkörper sanft wegdrehen, bis es in der Brust zieht. Schulter tief lassen, ruhig weiteratmen.' },
+      { id: 'nervengleiten', text: 'Nervengleiten Ischiasnerv (Slider)', dauer: '10 × je Bein', figur: 'nervengleiten', physio: 'nur nach Anleitung durch Physio',
+        erklaerung: 'Aufrecht sitzen. Knie langsam strecken und dabei den Kopf heben, beim Beugen den Kopf wieder senken. Sanft und fließend, nichts halten, ohne Dehnschmerz. Zieht es stärker ins Bein: sofort aufhören.' },
+      { id: 'mckenzie', text: 'McKenzie Press-up (Bauchlage, Oberkörper hochdrücken)', dauer: '10 ×', figur: 'abschluss_pressup', physio: 'nur wenn Physio Extension empfiehlt',
+        erklaerung: 'Bauchlage, Hände neben den Schultern. Oberkörper langsam mit den Armen hochdrücken, Hüfte und Beine bleiben locker liegen. Kurz oben bleiben, langsam zurück. Zieht es ins Bein: sofort aufhören.' }
     ]
   },
   C2: {
     name: 'Abschluss Oberkörper',
     schritte: [
-      { id: 'brust_tuer', text: 'Brustdehnung im Türrahmen', dauer: '30 s' },
-      { id: 'lat', text: 'Lat-Dehnung an der Stange (Füße bleiben am Boden)', dauer: '2 × 20 s' },
-      { id: 'unterarm', text: 'Unterarmdehnung Beuger und Strecker', dauer: 'je 30 s' }
+      { id: 'brust_tuer', text: 'Brustdehnung im Türrahmen', dauer: '30 s je Seite', figur: 'brust_dehnung', timer: JE_SEITE_30,
+        erklaerung: 'Unterarm in Schulterhöhe an den Türrahmen legen. Oberkörper sanft wegdrehen, bis es in der Brust zieht. Schulter tief lassen, ruhig weiteratmen.' },
+      { id: 'lat', text: 'Lat-Dehnung an der Stange (Füße bleiben am Boden)', dauer: '2 × 20 s', figur: 'abschluss_lat', timer: [{ reps: 2, hold: 20 }],
+        erklaerung: 'Stange etwa schulterbreit greifen, die Füße bleiben am Boden. Knie leicht beugen und den Körper sinken lassen, bis es seitlich am Rücken zieht. Die Beine tragen einen Teil des Gewichts, danach langsam wieder aufrichten.' },
+      { id: 'unterarm', text: 'Unterarmdehnung Beuger und Strecker', dauer: 'je 30 s pro Arm', figur: 'unterarm_dehnung',
+        timer: ['Beuger links', 'Beuger rechts', 'Strecker links', 'Strecker rechts'].map((name) => ({ name, reps: 1, hold: 30 })),
+        erklaerung: 'Arm nach vorn strecken. Für die Beuger die Finger mit der anderen Hand sanft nach hinten ziehen. Für die Strecker die Hand nach unten beugen und sanft Richtung Körper ziehen. Es soll ziehen, nicht wehtun.' }
     ]
   }
 };

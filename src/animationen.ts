@@ -562,6 +562,9 @@ const MEHR: Record<string, Animation> = {
   haengen_griffbrett: HAENGEN_MIT_FUESSEN,
   repeaters: { ...HAENGEN, tempo: [0.7, 1.4] },
   max_hangs: HAENGEN,
+  // Nur im Abschluss
+  abschluss_lat: hang({ huefte: [[100, 66], [100, 62.5]], griff: [[120, 149]], linien: [[[45, 149], [155, 149]]], tritt: [[109, 0]], tempo: HALTEN, oben: -72 }),
+  abschluss_pressup: bau({ huefte: [[110, 1]], rumpf: [176, 143], kopf: [172, 130], griff: [[66, 0]], ell: 1, bein: [[0, 0]], tempo: [1.6, 0.8] }),
   dead_hang: hang({ huefte: [[99, 73], [101, 73]], schulterhub: [1, 1], tempo: [1.6, 0.3] }),
   handtuch_haengen: hang({ huefte: [[100, 74], [100, 80]], linien: [[[45, 185], [155, 185]]], seile: [['hand1', [120, 185]], ['hand2', [80, 185]]], oben: -90, tempo: HALTEN }),
   einarm_hang: einarmig(4, { linien: undefined, kaesten: BRETT, tempo: HALTEN }),

@@ -430,7 +430,7 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
   if (draft.phase === 'abschluss' && unit.abschluss) {
     return (
       <AbschlussView id={unit.abschluss} settings={settings} checked={draft.abschluss ?? {}}
-        onToggle={(id) => update((d) => { d.abschluss = { ...(d.abschluss ?? {}), [id]: !d.abschluss?.[id] }; return d; })}
+        onSetzen={(id, erledigt) => update((d) => { d.abschluss = { ...(d.abschluss ?? {}), [id]: erledigt }; return d; })}
         onDone={() => update((d) => ({ ...d, phase: 'summary' }))} />
     );
   }
@@ -649,10 +649,10 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
             <GuidedTimer
               key={`${draft.current}-${setIdx}`}
               seiten={(zweiSeiten ? ['links', 'rechts'] as const : ['links'] as const).map((seite) => ({
+                name: openSet.rechts ? SEITE_NAME[seite] : undefined,
                 reps: variant.halteSekunden ? Math.max(1, Number(getSetValue(seiteVon(openSet, seite), 'wdh') ?? variant.zielWdh ?? 5)) : 1,
                 hold: variant.halteSekunden ?? Number(getSetValue(seiteVon(openSet, seite), 'sekunden') ?? variant.zielSekunden ?? 10)
               }))}
-              benannt={!!openSet.rechts}
               pause={variant.halteSekunden ? (variant.pauseSekunden ?? 5) : 0}
               onDone={(wdh) => markDone(setIdx, !variant.halteSekunden ? {} : openSet.rechts ? { wdh: wdh[0], rechts: { ...openSet.rechts, wdh: wdh[1] } } : { wdh: wdh[wdh.length - 1] })}
             />
@@ -850,30 +850,50 @@ function sichtbareSchritte(id: NonNullable<Unit['abschluss']>, settings: Setting
   return ABSCHLUSS[id].schritte.filter((s) => !s.physio || settings.physioSchritteZeigen);
 }
 
-function AbschlussView({ id, settings, checked, onToggle, onDone }: {
-  id: NonNullable<Unit['abschluss']>; settings: Settings; checked: Record<string, boolean>; onToggle: (id: string) => void; onDone: () => void;
+function AbschlussView({ id, settings, checked, onSetzen, onDone }: {
+  id: NonNullable<Unit['abschluss']>; settings: Settings; checked: Record<string, boolean>; onSetzen: (id: string, erledigt: boolean) => void; onDone: () => void;
 }) {
   const schritte = sichtbareSchritte(id, settings);
   const alle = schritte.every((s) => checked[s.id]);
+  const [offen, setOffen] = useState<string | null>(() => schritte.find((s) => !checked[s.id])?.id ?? null);
+  /** Abhaken und gleich die nächste offene Dehnung aufklappen */
+  const erledigt = (schritt: string) => {
+    onSetzen(schritt, true);
+    const k = schritte.findIndex((s) => s.id === schritt);
+    setOffen([...schritte.slice(k + 1), ...schritte.slice(0, k)].find((s) => !checked[s.id])?.id ?? null);
+  };
   return (
     <div className="screen">
       <div>
         <span className="tag">Abschluss</span>
         <h1 style={{ marginTop: 8, fontSize: 30 }}>{ABSCHLUSS[id].name}</h1>
-        <p className="muted" style={{ fontSize: 16, marginTop: 4 }}>Ruhig dehnen, nicht wippen. Hak ab, was du gemacht hast.</p>
+        <p className="muted" style={{ fontSize: 16, marginTop: 4 }}>Ruhig dehnen, nicht wippen. Tipp eine Dehnung an, um Erklärung und Timer zu sehen.</p>
       </div>
       <div className="stack" style={{ gap: 8 }}>
-        {schritte.map((s) => (
-          <div key={s.id} className={`set-row${checked[s.id] ? ' done' : ''}`}>
-            <button className="set-check" aria-pressed={!!checked[s.id]} aria-label={`${s.text} ${checked[s.id] ? 'erledigt' : 'abhaken'}`} onClick={() => onToggle(s.id)}>
-              {checked[s.id] ? <Icon name="check" size={22} stroke={3} /> : null}
-            </button>
-            <div className="stack" style={{ gap: 2, flex: 1 }}>
-              <span style={{ fontWeight: 600 }}>{s.text}</span>
-              <span className="small muted">{s.dauer}{s.physio ? ` · ${s.physio}` : ''}</span>
+        {schritte.map((s) => {
+          const auf = offen === s.id;
+          return (
+            <div key={s.id} className={`set-row${checked[s.id] ? ' done' : ''}${auf ? ' current' : ''}`} style={{ flexWrap: 'wrap' }}>
+              <button className="set-check" aria-pressed={!!checked[s.id]} aria-label={`${s.text} ${checked[s.id] ? 'erledigt' : 'abhaken'}`} onClick={() => (checked[s.id] ? onSetzen(s.id, false) : erledigt(s.id))}>
+                {checked[s.id] ? <Icon name="check" size={22} stroke={3} /> : null}
+              </button>
+              <button className="dehnung-kopf" aria-expanded={auf} onClick={() => setOffen(auf ? null : s.id)}>
+                <span className="stack" style={{ gap: 2, flex: 1, minWidth: 0 }}>
+                  <span style={{ fontWeight: 600 }}>{s.text}</span>
+                  <span className="small muted">{s.dauer}{s.physio ? ` · ${s.physio}` : ''}</span>
+                </span>
+                <span style={{ color: 'var(--soft)', display: 'flex', transform: auf ? 'rotate(-90deg)' : 'rotate(90deg)', transition: 'transform .15s' }}><Icon name="chevron" size={16} /></span>
+              </button>
+              {auf && (
+                <div className="stack" style={{ gap: 12, width: '100%', padding: '0 2px 8px' }}>
+                  <Uebungsfigur id={s.figur} name={s.text} />
+                  <p style={{ fontSize: 15, lineHeight: 1.5 }}>{s.erklaerung}</p>
+                  {s.timer && <GuidedTimer seiten={s.timer} pause={10} dehnung onDone={() => erledigt(s.id)} />}
+                </div>
+              )}
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
       <div className="stack" style={{ marginTop: 'auto' }}>
         <button className="btn" onClick={onDone}>{alle ? 'Training abschließen' : 'Fertig'}</button>
@@ -1087,7 +1107,7 @@ function SatzPause({ until, onEnd }: { until: number; onEnd: () => void }) {
 type Segment = { kind: 'vor' | 'halten' | 'pause' | 'wechsel'; dur: number; rep: number; side: number };
 
 /** Ziel je Seite; ohne Seitenwechsel nur eines */
-type SeitenZiel = { reps: number; hold: number };
+type SeitenZiel = { name?: string; reps: number; hold: number };
 
 function buildSegments(seiten: SeitenZiel[], pause: number): Segment[] {
   const segs: Segment[] = [{ kind: 'vor', dur: 3, rep: 0, side: 0 }];
@@ -1102,7 +1122,7 @@ function buildSegments(seiten: SeitenZiel[], pause: number): Segment[] {
 }
 
 /** Geführter Timer: zählt Halten und Pause automatisch, Wiederholung für Wiederholung. */
-function GuidedTimer({ seiten, benannt, pause, onDone }: { seiten: SeitenZiel[]; benannt: boolean; pause: number; onDone: (wdh: number[]) => void }) {
+function GuidedTimer({ seiten, pause, dehnung = false, onDone }: { seiten: SeitenZiel[]; pause: number; dehnung?: boolean; onDone: (wdh: number[]) => void }) {
   const segs = buildSegments(seiten, pause);
   const sides = seiten.length;
   const total = segs.reduce((a, s) => a + s.dur, 0);
@@ -1155,17 +1175,17 @@ function GuidedTimer({ seiten, benannt, pause, onDone }: { seiten: SeitenZiel[];
   const umfang = ({ reps: r, hold }: SeitenZiel) => (r > 1 ? `${r} × ${hold} s Halten mit ${pause} s Pause` : `${hold} s`);
   const gleich = seiten.every((x) => x.reps === seiten[0].reps && x.hold === seiten[0].hold);
 
-  const label = { vor: 'Gleich geht’s los', halten: 'Halten', pause: 'Pause', wechsel: 'Seite wechseln' }[seg.kind];
+  const label = { vor: 'Gleich geht’s los', halten: 'Halten', pause: 'Pause', wechsel: sides > 2 ? 'Wechseln' : 'Seite wechseln' }[seg.kind];
   const farbe = seg.kind === 'halten' ? 'var(--orange)' : 'var(--soft)';
 
   if (!started) {
     return (
       <div className="stack" style={{ alignItems: 'center', gap: 12 }}>
         <p className="muted small" style={{ textAlign: 'center' }}>
-          Der Timer zählt {gleich ? `${umfang(seiten[0])}${sides > 1 ? ' je Seite' : ''}` : `erst links ${umfang(seiten[0])}, dann rechts ${umfang(seiten[1])}`} und piept bei jedem Wechsel.
+          {dehnung ? 'Der Timer piept bei jedem Wechsel.' : <>Der Timer zählt {gleich ? `${umfang(seiten[0])}${sides > 1 ? ' je Seite' : ''}` : `erst links ${umfang(seiten[0])}, dann rechts ${umfang(seiten[1])}`} und piept bei jedem Wechsel.</>}
         </p>
         <button className="btn secondary" onClick={() => { unlockAudio(); setStarted(true); setStartedAt(Date.now()); }}>
-          <Icon name="play" size={20} /> Satz starten
+          <Icon name="play" size={20} /> {dehnung ? 'Timer starten' : 'Satz starten'}
         </button>
       </div>
     );
@@ -1174,10 +1194,10 @@ function GuidedTimer({ seiten, benannt, pause, onDone }: { seiten: SeitenZiel[];
   return (
     <div className="stack" style={{ alignItems: 'center', gap: 12 }}>
       <Ring value={fertig ? total : elapsed - segStart} max={fertig ? total : seg.dur} size={196} stroke={14} label={`${label}, noch ${rest} Sekunden`}>
-        <span style={{ fontWeight: 700, fontSize: 18, color: farbe }}>{fertig ? 'Satz geschafft!' : label}</span>
+        <span style={{ fontWeight: 700, fontSize: 18, color: farbe }}>{fertig ? 'Geschafft!' : label}</span>
         <span className="display" style={{ fontWeight: 800, fontSize: 52, lineHeight: 1 }}>{rest}</span>
         <span className="muted" style={{ fontSize: 14, marginTop: 4 }}>
-          {reps > 1 ? `Wdh ${Math.min(seg.rep + 1, reps)} von ${reps}` : ''}{reps > 1 && sides > 1 ? ' · ' : ''}{sides > 1 ? (benannt ? SEITE_NAME[seg.side === 0 ? 'links' : 'rechts'] : `Seite ${seg.side + 1} von ${sides}`) : ''}
+          {reps > 1 ? `Wdh ${Math.min(seg.rep + 1, reps)} von ${reps}` : ''}{reps > 1 && sides > 1 ? ' · ' : ''}{sides > 1 ? (seg.kind === 'wechsel' && seiten[seg.side + 1].name ? `gleich ${seiten[seg.side + 1].name}` : seiten[seg.side].name ?? `Seite ${seg.side + 1} von ${sides}`) : ''}
         </span>
       </Ring>
       {!fertig && (
@@ -1185,7 +1205,7 @@ function GuidedTimer({ seiten, benannt, pause, onDone }: { seiten: SeitenZiel[];
           <button className="btn secondary" style={{ flex: 1 }} onClick={pauseToggle}>
             <Icon name={laeuft ? 'pause' : 'play'} size={20} /> {laeuft ? 'Anhalten' : 'Weiter'}
           </button>
-          <button className="btn dark" style={{ flex: 1 }} onClick={() => onDone(geschafft())}>Satz beenden</button>
+          <button className="btn dark" style={{ flex: 1 }} onClick={() => onDone(geschafft())}>{dehnung ? 'Fertig' : 'Satz beenden'}</button>
         </div>
       )}
     </div>

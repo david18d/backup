@@ -137,7 +137,8 @@ export function pauseReason(exerciseId: string, sessions: Session[], settings: S
 export function entryScore(entry: SessionEintrag, messart: Messart): number {
   if (messart === 'routen') return entry.saetze.length;
   let best = 0;
-  for (const s of entry.saetze) {
+  // Getrennt eingetragen: die stärkere Seite zählt
+  for (const s of entry.saetze.flatMap((x) => (x.rechts ? [x, x.rechts] : [x]))) {
     let v = 0;
     if (messart === 'zeit') v = s.sekunden ?? 0;
     else if (messart === 'wdh') v = s.wdh ?? 0;

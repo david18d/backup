@@ -8,6 +8,7 @@ import { IntensitaetBalken } from '../components/Intensitaet';
 import { NumField, PainSlider, Ring, Segmente } from '../components/ui';
 import { beepDone, beepGo, beepRest, beepTick, unlockAudio } from '../components/sound';
 import { exerciseParams, getSetValue, setParams, withSetValue } from '../logic/params';
+import { getrennt, kannSeiten, mitSeitenWert, satzAendern, SEITE_NAME, seiteVon, zumSpeichern, type Seite } from '../logic/seiten';
 import { fingerWarnung, istFingerHart, neuesItem, zielText } from '../logic/plan';
 import { berechnePunkte, fmtPunkte, gesamtPunkte, sessionPunkte, levelInfo, PUNKTE_ARTEN, PUNKTE_FARBE, PUNKTE_HELL, PUNKTE_ICON, PUNKTE_NAME } from '../logic/points';
 import { ABSCHLUSS } from '../seed';
@@ -43,7 +44,8 @@ function initialSets(v: UnitItem, ex: Exercise, last: SessionEintrag | undefined
       const val = (prev && getSetValue(prev, p.id)) ?? ziel[p.id];
       if (val !== undefined) set = withSetValue(set, p.id, val);
     }
-    return set;
+    // Zuletzt getrennt eingetragen: genauso weitermachen
+    return prev?.rechts ? { ...set, rechts: structuredClone(prev.rechts) } : set;
   });
 }
 
@@ -323,6 +325,17 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
     return d;
   });
 
+  /** Links und rechts getrennt eintragen oder wieder zusammen. */
+  const seitenTrennen = (trennen: boolean) => update((d) => {
+    const e = d.entries[d.current];
+    if (trennen) e.sets = e.sets.map((s, k) => getrennt(e.rechtsVorher?.[k] ? { ...s, rechts: e.rechtsVorher[k] } : s));
+    else {
+      e.rechtsVorher = e.sets.map((s) => s.rechts);
+      e.sets = e.sets.map(({ rechts: _, ...s }) => s);
+    }
+    return d;
+  });
+
   const beenden = () => {
     if (hasDone(draft)) { update((d) => ({ ...d, phase: unit.abschluss ? 'abschluss' : 'summary' })); window.scrollTo(0, 0); }
     else { clearDraft(); app.pop(); }
@@ -353,7 +366,7 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
       if (!e || e.skipped || e.entfernt || done.length === 0) continue;
       eintraege.push({
         exerciseId: e.exerciseId,
-        saetze: done.map(({ wdh, sekunden, gewicht, werte }) => ({ wdh, sekunden, gewicht, ...(werte && Object.keys(werte).length ? { werte } : {}) })),
+        saetze: done.map(zumSpeichern),
         schmerzVeraenderung: e.feedback ?? 'gleich',
         schmerzWert: e.schmerzWert ?? routenSchmerz(e),
         ...(e.gefuehl ? { gefuehl: e.gefuehl } : {}),
@@ -509,7 +522,9 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
   const rounds = Math.max(0, ...activeIdx.map((i) => draft.entries[i]?.sets.length ?? 0));
   const isRouten = ex.messart === 'routen';
   const zeitArt = ex.messart === 'zeit' || ex.messart === 'gewicht_zeit';
-  const guided = !!variant.halteSekunden || (zeitArt && !!variant.jeSeite);
+  const istGetrennt = entry.sets.some((s) => s.rechts);
+  const zweiSeiten = !!variant.jeSeite || istGetrennt;
+  const guided = !!variant.halteSekunden || (zeitArt && zweiSeiten);
   const next = peekNext();
 
   /** Satz abhaken und ggf. Satzpause starten */
@@ -633,11 +648,13 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
           {openSet && !satzPause && guided && (
             <GuidedTimer
               key={`${draft.current}-${setIdx}`}
-              reps={variant.halteSekunden ? Number(getSetValue(openSet, 'wdh') ?? variant.zielWdh ?? 5) : 1}
-              hold={variant.halteSekunden ?? Number(getSetValue(openSet, 'sekunden') ?? variant.zielSekunden ?? 10)}
+              seiten={(zweiSeiten ? ['links', 'rechts'] as const : ['links'] as const).map((seite) => ({
+                reps: variant.halteSekunden ? Math.max(1, Number(getSetValue(seiteVon(openSet, seite), 'wdh') ?? variant.zielWdh ?? 5)) : 1,
+                hold: variant.halteSekunden ?? Number(getSetValue(seiteVon(openSet, seite), 'sekunden') ?? variant.zielSekunden ?? 10)
+              }))}
+              benannt={!!openSet.rechts}
               pause={variant.halteSekunden ? (variant.pauseSekunden ?? 5) : 0}
-              sides={variant.jeSeite ? 2 : 1}
-              onDone={(reps) => markDone(setIdx, variant.halteSekunden && reps !== undefined ? { wdh: reps } : {})}
+              onDone={(wdh) => markDone(setIdx, !variant.halteSekunden ? {} : openSet.rechts ? { wdh: wdh[0], rechts: { ...openSet.rechts, wdh: wdh[1] } } : { wdh: wdh[wdh.length - 1] })}
             />
           )}
 
@@ -663,18 +680,8 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
                     return;
                   }
                   update((d) => {
-                    const sets = d.entries[d.current].sets;
-                    // Geänderte Werte in die folgenden, noch offenen Sätze übernehmen
-                    for (const p of setParams(ex)) {
-                      const alt = getSetValue(sets[si], p.id);
-                      const neu = getSetValue(nextSet, p.id);
-                      if (alt === neu) continue;
-                      for (let k = si + 1; k < sets.length; k++) {
-                        const v = getSetValue(sets[k], p.id);
-                        if (!sets[k].done && (v === undefined || v === alt)) sets[k] = withSetValue(sets[k], p.id, neu);
-                      }
-                    }
-                    sets[si] = nextSet;
+                    const e = d.entries[d.current];
+                    e.sets = satzAendern(e.sets, si, nextSet, setParams(ex));
                     return d;
                   });
                 }}
@@ -682,10 +689,11 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
             ))}
           </div>
 
-          {!zirkel && (
-            <div className="row" style={{ gap: 8, justifyContent: 'center' }}>
-              <button className="chip klein" disabled={entry.sets.length <= 1 || entry.sets[entry.sets.length - 1].done} onClick={() => satzAnzahl(false)}>− Satz</button>
-              <button className="chip klein" onClick={() => satzAnzahl(true)}>+ Satz</button>
+          {(!zirkel || istGetrennt || kannSeiten(ex, variant)) && (
+            <div className="row" style={{ gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
+              {!zirkel && <button className="chip klein" disabled={entry.sets.length <= 1 || entry.sets[entry.sets.length - 1].done} onClick={() => satzAnzahl(false)}>− Satz</button>}
+              {!zirkel && <button className="chip klein" onClick={() => satzAnzahl(true)}>+ Satz</button>}
+              {(istGetrennt || kannSeiten(ex, variant)) && <button className="chip klein" aria-pressed={istGetrennt} onClick={() => seitenTrennen(!istGetrennt)}>Links / rechts getrennt</button>}
             </div>
           )}
 
@@ -997,35 +1005,46 @@ function ParamInput({ p, value, onChange }: { p: ParamDef; value: ParamWert | un
 
 function SetRow({ n, set, ex, current, onChange }: { n: number; set: DraftSet; ex: Exercise; current: boolean; onChange: (s: DraftSet) => void }) {
   const params = setParams(ex);
+  const felder = (seite: Seite) => params.map((p) => {
+    const v = getSetValue(seiteVon(set, seite), p.id);
+    const label = `Satz ${n} ${set.rechts ? `${seite} ` : ''}${p.name}`;
+    const aendern = (nv: ParamWert | undefined) => onChange(mitSeitenWert(set, seite, p.id, nv));
+    return (
+      <label key={p.id} className="row" style={{ gap: 4 }}>
+        {p.typ === 'zahl' ? (
+          <NumField label={label} value={typeof v === 'number' ? v : undefined} step={p.schritt ?? 1} onChange={aendern} />
+        ) : p.typ === 'auswahl' ? (
+          <select className="num-input" style={{ width: 110 }} aria-label={label} value={typeof v === 'string' ? v : ''} onChange={(e) => aendern(e.target.value)}>
+            <option value="">–</option>
+            {(p.optionen ?? []).map((o) => <option key={o} value={o}>{o}</option>)}
+          </select>
+        ) : (
+          <input className="num-input" style={{ width: 90 }} aria-label={label} value={typeof v === 'string' ? v : ''} onChange={(e) => aendern(e.target.value)} />
+        )}
+        <span className="small muted">{p.einheit || p.name}</span>
+      </label>
+    );
+  });
   return (
     <div className={`set-row${set.done ? ' done' : ''}${current ? ' current' : ''}`}>
       <button className="set-check" aria-pressed={set.done} aria-label={`Satz ${n} ${set.done ? 'erledigt' : 'abhaken'}`} onClick={() => onChange({ ...set, done: !set.done })}>
         {set.done ? <Icon name="check" size={22} stroke={3} /> : <span style={{ fontWeight: 700 }}>{n}</span>}
       </button>
-      {params.length <= 1 && <span style={{ flex: 1, fontWeight: 600 }}>Satz {n}</span>}
-      <div className="row" style={{ gap: 8, flex: params.length > 1 ? 1 : undefined, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-        {params.map((p) => {
-          const v = getSetValue(set, p.id);
-          return (
-            <label key={p.id} className="row" style={{ gap: 4 }}>
-              {p.typ === 'zahl' ? (
-                <NumField label={`Satz ${n} ${p.name}`} value={typeof v === 'number' ? v : undefined} step={p.schritt ?? 1}
-                  onChange={(nv) => onChange(withSetValue(set, p.id, nv))} />
-              ) : p.typ === 'auswahl' ? (
-                <select className="num-input" style={{ width: 110 }} aria-label={`Satz ${n} ${p.name}`} value={typeof v === 'string' ? v : ''}
-                  onChange={(e) => onChange(withSetValue(set, p.id, e.target.value))}>
-                  <option value="">–</option>
-                  {(p.optionen ?? []).map((o) => <option key={o} value={o}>{o}</option>)}
-                </select>
-              ) : (
-                <input className="num-input" style={{ width: 90 }} aria-label={`Satz ${n} ${p.name}`} value={typeof v === 'string' ? v : ''}
-                  onChange={(e) => onChange(withSetValue(set, p.id, e.target.value))} />
-              )}
-              <span className="small muted">{p.einheit || p.name}</span>
-            </label>
-          );
-        })}
-      </div>
+      {set.rechts ? (
+        <div className="stack" style={{ gap: 6, flex: 1, minWidth: 0 }}>
+          {(['links', 'rechts'] as const).map((seite) => (
+            <div key={seite} className="row" style={{ gap: 8 }}>
+              <span className="small" style={{ flex: 1, fontWeight: 600 }}>{SEITE_NAME[seite]}</span>
+              <div className="row" style={{ gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>{felder(seite)}</div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <>
+          {params.length <= 1 && <span style={{ flex: 1, fontWeight: 600 }}>Satz {n}</span>}
+          <div className="row" style={{ gap: 8, flex: params.length > 1 ? 1 : undefined, flexWrap: 'wrap', justifyContent: 'flex-end' }}>{felder('links')}</div>
+        </>
+      )}
     </div>
   );
 }
@@ -1067,21 +1086,25 @@ function SatzPause({ until, onEnd }: { until: number; onEnd: () => void }) {
 
 type Segment = { kind: 'vor' | 'halten' | 'pause' | 'wechsel'; dur: number; rep: number; side: number };
 
-function buildSegments(reps: number, hold: number, pause: number, sides: number): Segment[] {
+/** Ziel je Seite; ohne Seitenwechsel nur eines */
+type SeitenZiel = { reps: number; hold: number };
+
+function buildSegments(seiten: SeitenZiel[], pause: number): Segment[] {
   const segs: Segment[] = [{ kind: 'vor', dur: 3, rep: 0, side: 0 }];
-  for (let side = 0; side < sides; side++) {
+  seiten.forEach(({ reps, hold }, side) => {
     for (let rep = 0; rep < reps; rep++) {
       segs.push({ kind: 'halten', dur: hold, rep, side });
       if (rep < reps - 1 && pause > 0) segs.push({ kind: 'pause', dur: pause, rep, side });
     }
-    if (side < sides - 1) segs.push({ kind: 'wechsel', dur: 8, rep: reps - 1, side });
-  }
+    if (side < seiten.length - 1) segs.push({ kind: 'wechsel', dur: 8, rep: reps - 1, side });
+  });
   return segs;
 }
 
 /** Geführter Timer: zählt Halten und Pause automatisch, Wiederholung für Wiederholung. */
-function GuidedTimer({ reps, hold, pause, sides, onDone }: { reps: number; hold: number; pause: number; sides: number; onDone: (reps?: number) => void }) {
-  const segs = buildSegments(Math.max(1, reps), hold, pause, sides);
+function GuidedTimer({ seiten, benannt, pause, onDone }: { seiten: SeitenZiel[]; benannt: boolean; pause: number; onDone: (wdh: number[]) => void }) {
+  const segs = buildSegments(seiten, pause);
+  const sides = seiten.length;
   const total = segs.reduce((a, s) => a + s.dur, 0);
   const [acc, setAcc] = useState(0);
   const [startedAt, setStartedAt] = useState<number | null>(null);
@@ -1107,7 +1130,7 @@ function GuidedTimer({ reps, hold, pause, sides, onDone }: { reps: number; hold:
       lastIdx.current = idx;
       if (fertig) {
         beepDone();
-        onDone(reps);
+        onDone(seiten.map((x) => x.reps));
         return;
       }
       if (seg.kind === 'halten') beepGo();
@@ -1127,7 +1150,10 @@ function GuidedTimer({ reps, hold, pause, sides, onDone }: { reps: number; hold:
       setStartedAt(Date.now());
     }
   };
-  const abgeschlosseneWdh = segs.slice(0, idx).filter((s) => s.kind === 'halten' && s.side === sides - 1).length;
+  const geschafft = () => seiten.map((_, k) => Math.max(1, segs.slice(0, idx).filter((s) => s.kind === 'halten' && s.side === k).length));
+  const { reps } = seiten[seg.side];
+  const umfang = ({ reps: r, hold }: SeitenZiel) => (r > 1 ? `${r} × ${hold} s Halten mit ${pause} s Pause` : `${hold} s`);
+  const gleich = seiten.every((x) => x.reps === seiten[0].reps && x.hold === seiten[0].hold);
 
   const label = { vor: 'Gleich geht’s los', halten: 'Halten', pause: 'Pause', wechsel: 'Seite wechseln' }[seg.kind];
   const farbe = seg.kind === 'halten' ? 'var(--orange)' : 'var(--soft)';
@@ -1136,7 +1162,7 @@ function GuidedTimer({ reps, hold, pause, sides, onDone }: { reps: number; hold:
     return (
       <div className="stack" style={{ alignItems: 'center', gap: 12 }}>
         <p className="muted small" style={{ textAlign: 'center' }}>
-          Der Timer zählt {reps > 1 ? `${reps} × ${hold} s Halten mit ${pause} s Pause` : `${hold} s`}{sides > 1 ? ' je Seite' : ''} und piept bei jedem Wechsel.
+          Der Timer zählt {gleich ? `${umfang(seiten[0])}${sides > 1 ? ' je Seite' : ''}` : `erst links ${umfang(seiten[0])}, dann rechts ${umfang(seiten[1])}`} und piept bei jedem Wechsel.
         </p>
         <button className="btn secondary" onClick={() => { unlockAudio(); setStarted(true); setStartedAt(Date.now()); }}>
           <Icon name="play" size={20} /> Satz starten
@@ -1151,7 +1177,7 @@ function GuidedTimer({ reps, hold, pause, sides, onDone }: { reps: number; hold:
         <span style={{ fontWeight: 700, fontSize: 18, color: farbe }}>{fertig ? 'Satz geschafft!' : label}</span>
         <span className="display" style={{ fontWeight: 800, fontSize: 52, lineHeight: 1 }}>{rest}</span>
         <span className="muted" style={{ fontSize: 14, marginTop: 4 }}>
-          {reps > 1 ? `Wdh ${Math.min(seg.rep + 1, reps)} von ${reps}` : ''}{reps > 1 && sides > 1 ? ' · ' : ''}{sides > 1 ? `Seite ${seg.side + 1} von ${sides}` : ''}
+          {reps > 1 ? `Wdh ${Math.min(seg.rep + 1, reps)} von ${reps}` : ''}{reps > 1 && sides > 1 ? ' · ' : ''}{sides > 1 ? (benannt ? SEITE_NAME[seg.side === 0 ? 'links' : 'rechts'] : `Seite ${seg.side + 1} von ${sides}`) : ''}
         </span>
       </Ring>
       {!fertig && (
@@ -1159,7 +1185,7 @@ function GuidedTimer({ reps, hold, pause, sides, onDone }: { reps: number; hold:
           <button className="btn secondary" style={{ flex: 1 }} onClick={pauseToggle}>
             <Icon name={laeuft ? 'pause' : 'play'} size={20} /> {laeuft ? 'Anhalten' : 'Weiter'}
           </button>
-          <button className="btn dark" style={{ flex: 1 }} onClick={() => onDone(Math.max(1, abgeschlosseneWdh))}>Satz beenden</button>
+          <button className="btn dark" style={{ flex: 1 }} onClick={() => onDone(geschafft())}>Satz beenden</button>
         </div>
       )}
     </div>

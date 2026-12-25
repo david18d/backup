@@ -44,14 +44,14 @@ export function withSetValue<T extends SatzWert>(set: T, id: string, v: ParamWer
   return { ...set, werte };
 }
 
-/** Bester Zahlenwert eines Parameters in einem Eintrag (für Diagramme). */
-export function paramScore(entry: SessionEintrag, p: ParamDef): number | undefined {
+/** Bester Zahlenwert eines Parameters in einem Eintrag (für Diagramme), auf Wunsch nur einer Seite. */
+export function paramScore(entry: SessionEintrag, p: ParamDef, seite?: 'links' | 'rechts'): number | undefined {
   if (p.typ !== 'zahl') return undefined;
   if (!p.proSatz) {
     const v = entry.werte?.[p.id];
     return typeof v === 'number' ? v : undefined;
   }
-  const vals = entry.saetze.map((s) => getSetValue(s, p.id)).filter((v): v is number => typeof v === 'number');
+  const vals = entry.saetze.flatMap((s) => (!s.rechts || seite === 'links' ? [s] : seite ? [s.rechts] : [s, s.rechts])).map((s) => getSetValue(s, p.id)).filter((v): v is number => typeof v === 'number');
   return vals.length ? Math.max(...vals) : undefined;
 }
 

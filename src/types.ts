@@ -94,6 +94,8 @@ export interface SatzWert {
   gewicht?: number;
   /** Weitere Parameter pro Satz */
   werte?: Record<string, ParamWert>;
+  /** Getrennt eingetragen: Werte der rechten Seite, die übrigen gelten dann für links */
+  rechts?: Omit<SatzWert, 'rechts'>;
 }
 
 export interface SessionEintrag {

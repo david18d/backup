@@ -1,4 +1,4 @@
-import type { Gefuehl, ParamWert, SchmerzVeraenderung, SessionEintrag, Unit, UnitItem } from '../types';
+import type { Gefuehl, ParamWert, SatzWert, SchmerzVeraenderung, SessionEintrag, Unit, UnitItem } from '../types';
 import { V } from '../variant';
 import { ohneAlteIds } from '../logic/doppelt';
 
@@ -7,6 +7,7 @@ export interface DraftSet {
   sekunden?: number;
   gewicht?: number;
   werte?: Record<string, ParamWert>;
+  rechts?: SatzWert['rechts'];
   done: boolean;
 }
 
@@ -19,6 +20,8 @@ export interface DraftEntry {
   skipped?: boolean;
   /** Aus dem Training genommen */
   entfernt?: boolean;
+  /** Rechte Seiten nach dem Ausschalten der Trennung, falls es ein Versehen war */
+  rechtsVorher?: SatzWert['rechts'][];
   /** Werte, die einmal pro Übung gelten */
   werte?: Record<string, ParamWert>;
 }

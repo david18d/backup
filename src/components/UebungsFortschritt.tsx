@@ -4,6 +4,7 @@ import type { Exercise, Session, SessionEintrag } from '../types';
 import { formatShort } from '../logic/dates';
 import { entryScore, formatScore, hantelVon, sessionDay } from '../logic/rules';
 import { paramScore, paramsOf } from '../logic/params';
+import { SEITE_NAME, type Seite } from '../logic/seiten';
 
 const eintraegeVon = (ex: Exercise, sessions: Session[]) =>
   sessions.flatMap((s) => s.eintraege.filter((e) => e.exerciseId === ex.id).map((e) => ({ e, tag: sessionDay(s) })));
@@ -23,7 +24,9 @@ export function bestwerte(ex: Exercise, sessions: Session[]): { hantel: string; 
 export function UebungsFortschritt({ ex, sessions }: { ex: Exercise; sessions: Session[] }) {
   const [paramId, setParamId] = useState('');
   const [hantelSel, setHantelSel] = useState<string | null>(null);
+  const [seite, setSeite] = useState<Seite | undefined>();
   const alle = eintraegeVon(ex, sessions);
+  const getrennt = alle.some(({ e }) => e.saetze.some((s) => s.rechts));
 
   const params = paramsOf(ex).filter((p) => p.typ === 'zahl');
   const param = params.find((p) => p.id === paramId) ?? params[0];
@@ -32,7 +35,7 @@ export function UebungsFortschritt({ ex, sessions }: { ex: Exercise; sessions: S
   const hantel = hantelSel !== null && hanteln.includes(hantelSel) ? hantelSel : alle.length ? hantelVon(alle[alle.length - 1].e) : '';
   const punkte = param
     ? alle.filter(({ e }) => hantelVon(e) === hantel).flatMap(({ e, tag }) => {
-        const value = paramScore(e, param);
+        const value = paramScore(e, param, seite);
         return value === undefined ? [] : [{ label: formatShort(tag), value }];
       })
     : [];
@@ -46,6 +49,11 @@ export function UebungsFortschritt({ ex, sessions }: { ex: Exercise; sessions: S
       {params.length > 1 && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }} role="group" aria-label="Wert">
           {params.map((p) => <button key={p.id} className="chip klein" aria-pressed={p.id === param?.id} onClick={() => setParamId(p.id)}>{p.name}</button>)}
+        </div>
+      )}
+      {getrennt && param?.proSatz && (
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }} role="group" aria-label="Seite">
+          {([undefined, 'links', 'rechts'] as const).map((x) => <button key={x ?? 'beide'} className="chip klein" aria-pressed={x === seite} onClick={() => setSeite(x)}>{x ? SEITE_NAME[x] : 'Beide'}</button>)}
         </div>
       )}
       {param && <p className="small muted">{param.name}{param.einheit ? ` in ${param.einheit}` : ''}{param.proSatz ? ' (bester Satz)' : ''}</p>}

@@ -1205,7 +1205,7 @@ function GuidedTimer({ seiten, pause, dehnung = false, onDone }: { seiten: Seite
           <button className="btn secondary" style={{ flex: 1 }} onClick={pauseToggle}>
             <Icon name={laeuft ? 'pause' : 'play'} size={20} /> {laeuft ? 'Anhalten' : 'Weiter'}
           </button>
-          <button className="btn dark" style={{ flex: 1 }} onClick={() => onDone(geschafft())}>{dehnung ? 'Fertig' : 'Satz beenden'}</button>
+          <button className="btn dark" style={{ flex: 1 }} onClick={() => onDone(geschafft())}>{dehnung ? 'Abhaken' : 'Satz beenden'}</button>
         </div>
       )}
     </div>

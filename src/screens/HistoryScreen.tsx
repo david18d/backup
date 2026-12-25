@@ -13,6 +13,7 @@ import { fingerWarnung } from '../logic/plan';
 import { sessionDay } from '../logic/rules';
 import { fmtPunkte, sessionPunkte, summe, wochenPunkte } from '../logic/points';
 import { PunkteDiagramm, PunkteChips } from '../components/Punkte';
+import { ZeitenListe } from '../components/Zeiten';
 import { bestwerte, UebungsFortschritt } from '../components/UebungsFortschritt';
 import { SchmerzTagebuch } from './PainScreen';
 import { ErfolgeListe } from './AchievementsScreen';
@@ -159,6 +160,7 @@ function TrainingDetail({ s, units, exercises, sessions, onClose }: { s: Session
           <p className="muted small">{formatShort(sessionDay(s))} · {formatMinuten(s.dauer)}</p>
         </div>
         <PunkteChips punkte={sessionPunkte(s, exercises)} />
+        {s.zeiten && <ZeitenListe dauer={s.dauer} zeiten={s.zeiten} zirkel={s.modus === 'zirkel'} />}
         <div className="stack small" style={{ gap: 6 }}>
           {s.eintraege.map((e, i) => {
             const ex = exercises.find((x) => x.id === e.exerciseId);

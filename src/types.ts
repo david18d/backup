@@ -109,6 +109,13 @@ export interface SessionEintrag {
   gefuehl?: Gefuehl;
 }
 
+/** Aufteilung der Dauer in Sekunden; der Rest bis `dauer` ist Dehnen. */
+export interface Zeiten {
+  uebungen: number;
+  /** Nur im Zirkel */
+  runden?: number[];
+}
+
 export interface Session {
   id: string;
   /** ISO-Zeitpunkt des Abschlusses */
@@ -121,6 +128,7 @@ export interface Session {
   eintraege: SessionEintrag[];
   /** Sekunden */
   dauer: number;
+  zeiten?: Zeiten;
   modus?: 'normal' | 'zirkel';
   /** Beim Speichern berechnete Punkte */
   punkte?: Punkte;

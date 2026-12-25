@@ -1,4 +1,5 @@
 import type { Gefuehl, ParamWert, SatzWert, SchmerzVeraenderung, SessionEintrag, Unit, UnitItem } from '../types';
+import type { Zeitpunkte } from '../logic/zeiten';
 import { V } from '../variant';
 import { ohneAlteIds } from '../logic/doppelt';
 
@@ -26,9 +27,8 @@ export interface DraftEntry {
   werte?: Record<string, ParamWert>;
 }
 
-export interface Draft {
+export interface Draft extends Zeitpunkte {
   unitId: string;
-  startedAt: number;
   /** Übungen dieses Trainings; im Training veränderbar. Fehlt nur bei Ständen aus älteren Versionen. */
   items?: UnitItem[];
   /** Index in items */
@@ -43,7 +43,6 @@ export interface Draft {
   /** Weitertrainieren: ein schon gespeichertes Training wird ergänzt statt neu angelegt */
   sessionId?: string;
   datum?: string;
-  dauerVorher?: number;
   /** Einträge des alten Trainings, die zu keiner Übung des Trainings mehr passen */
   extra?: SessionEintrag[];
 }

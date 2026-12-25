@@ -19,6 +19,7 @@ const PATHS: Record<string, string> = {
   shield: 'M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z',
   joker: 'M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM12 8l2 4-2 4-2-4z',
   restart: 'M4 12a8 8 0 1 0 3-6.2M4 4v4h4',
+  clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
   pause: 'M9 6v12M15 6v12',
   play: 'M7 5l12 7-12 7z',
   plus: 'M12 5v14M5 12h14',

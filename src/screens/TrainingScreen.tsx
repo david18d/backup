@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useApp } from '../app-context';
 import { db, newId, withDefaults } from '../db';
@@ -17,6 +17,8 @@ import {
   type Exercise, type ParamDef, type ParamWert, type Punkte, type SchmerzVeraenderung, type Session, type SessionEintrag, type Settings, type Unit, type UnitItem
 } from '../types';
 import { formatDuration } from '../logic/dates';
+import { dauerBis, ohnePause, zeitenVon } from '../logic/zeiten';
+import { ZeitenListe } from '../components/Zeiten';
 import { saveSession, type SaveResult } from '../logic/engine';
 import { KategorieText } from '../components/Punkte';
 import { UebungWahl } from '../components/UebungWahl';
@@ -128,7 +130,7 @@ export function fortsetzenDraft(s: Session, unit: Unit | undefined, units: Unit[
   const offen = idx.find((i) => !entries[i].feedback);
   return {
     unitId: unit?.id ?? FREI, startedAt: Date.now(), items, current: offen ?? idx[0] ?? 0, round: 0,
-    mode: 'normal', phase: offen === undefined ? 'weiter' : 'sets', entries, sessionId: s.id, datum: s.datum, dauerVorher: s.dauer, extra
+    mode: 'normal', phase: offen === undefined ? 'weiter' : 'sets', entries, sessionId: s.id, datum: s.datum, dauerVorher: s.dauer, uebungenVorher: s.zeiten?.uebungen, extra
   };
 }
 
@@ -175,7 +177,7 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
 
   const [draft, setDraft] = useState<Draft>(() => {
     const d = loadDraft();
-    if (d && d.unitId === unit.id && d.phase !== 'start') return { ...d, items: d.items ?? unit.items };
+    if (d && d.unitId === unit.id && d.phase !== 'start') return { ...ohnePause(d, Date.now()), items: d.items ?? unit.items };
     return newDraft(unit, exercises, sessions);
   });
   const items = draft.items ?? unit.items;
@@ -206,7 +208,7 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
   leerRef.current = leer;
 
   useEffect(() => {
-    if (!result && draft.phase !== 'start') saveDraft(draft);
+    if (!result && draft.phase !== 'start') saveDraft({ ...draft, zuletzt: Date.now() });
   }, [draft, result]);
 
   // Bildschirm während des Trainings anlassen
@@ -231,10 +233,14 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
 
   const update = (fn: (d: Draft) => Draft) => setDraft((d) => fn(structuredClone(d)));
 
+  /** Übungen geschafft: dehnen oder gleich zur Zusammenfassung */
+  const uebungenFertig = (d: Draft): Draft => (unit.abschluss ? { ...d, phase: 'abschluss', uebungenBis: Date.now() } : { ...d, phase: 'summary' });
+
   /** Zum nächsten Schritt; danach Abschluss oder Zusammenfassung. */
   const advance = (d: Draft): Draft => {
     if (d.mode === 'zirkel') {
       const n = nextZirkel(d, activeIdx);
+      if (!n || n.r > d.round) d.rundenBis = { ...d.rundenBis, [d.round]: Date.now() };
       if (n) {
         d.current = n.i;
         d.round = n.r;
@@ -253,8 +259,7 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
       }
     }
     // Frei: weiter aussuchen statt automatisch beenden; ebenso, wenn noch gar nichts gemacht wurde
-    d.phase = frei || !hasDone(d) ? 'weiter' : unit.abschluss ? 'abschluss' : 'summary';
-    return d;
+    return frei || !hasDone(d) ? { ...d, phase: 'weiter' } : uebungenFertig(d);
   };
 
   /** Übung abschließen: ein Tipp genügt. Bei „Schlimmer“ kommen erst Hinweis und Schmerzwert. */
@@ -337,7 +342,7 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
   });
 
   const beenden = () => {
-    if (hasDone(draft)) { update((d) => ({ ...d, phase: unit.abschluss ? 'abschluss' : 'summary' })); window.scrollTo(0, 0); }
+    if (hasDone(draft)) { update(uebungenFertig); window.scrollTo(0, 0); }
     else { clearDraft(); app.pop(); }
   };
 
@@ -387,7 +392,7 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
       ...(frei ? { unitName: sessions.find((x) => x.id === draft.sessionId)?.unitName ?? unit.name } : {}),
       finger: !!unit.fingerEinheit || eintraege.some((e) => istFingerHart(exById(e.exerciseId))),
       eintraege,
-      dauer: (draft.dauerVorher ?? 0) + Math.round((Date.now() - draft.startedAt) / 1000),
+      ...zeitenVon(draft, Date.now()),
       modus: draft.mode,
       ...(unit.abschluss ? { abschlussErledigt: abschlussSchritte.length > 0 && abschlussSchritte.every((s) => draft.abschluss?.[s.id]) } : {})
     };
@@ -429,7 +434,7 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
 
   if (draft.phase === 'abschluss' && unit.abschluss) {
     return (
-      <AbschlussView id={unit.abschluss} settings={settings} checked={draft.abschluss ?? {}}
+      <AbschlussView uhr={<Uhr draft={draft} />} id={unit.abschluss} settings={settings} checked={draft.abschluss ?? {}}
         onSetzen={(id, erledigt) => update((d) => { d.abschluss = { ...(d.abschluss ?? {}), [id]: erledigt }; return d; })}
         onDone={() => update((d) => ({ ...d, phase: 'summary' }))} />
     );
@@ -461,7 +466,7 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
         <h2 id="exit-title">Training beenden?</h2>
         <p className="muted">Du kannst auch später genau hier weitermachen.</p>
         {hasDone(draft) && <button className="btn" onClick={beenden}>Beenden und speichern</button>}
-        <button className="btn secondary" onClick={() => { saveDraft(draft); app.pop(); }}>Später weitermachen</button>
+        <button className="btn secondary" onClick={() => { saveDraft({ ...draft, pausiertSeit: Date.now() }); app.pop(); }}>Später weitermachen</button>
         <button className="btn ghost" onClick={() => { clearDraft(); app.pop(); }}>{draft.sessionId ? 'Neue Sätze verwerfen' : 'Training verwerfen'}</button>
       </div>
     </div>
@@ -499,7 +504,8 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
             onClick={() => { if (wahl) setWahl(false); else if (leer) { clearDraft(); app.pop(); } else setConfirmExit(true); }}>
             <Icon name={wahl ? 'back' : 'close'} size={20} stroke={2.5} />
           </button>
-          <h2>{wahl ? 'Übung hinzufügen' : leer ? 'Womit fängst du an?' : 'Was kommt als Nächstes?'}</h2>
+          <h2 style={{ flex: 1 }}>{wahl ? 'Übung hinzufügen' : leer ? 'Womit fängst du an?' : 'Was kommt als Nächstes?'}</h2>
+          {!leer && <Uhr draft={draft} />}
         </div>
         {leiste}
         <UebungWahl exercises={exercises} sessions={sessions} ohne={activeIdx.map((i) => draft.entries[i].exerciseId)} onPick={dazu} />
@@ -609,6 +615,7 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
             </div>
           )}
         </div>
+        <Uhr draft={draft} />
       </div>
 
       {leiste}
@@ -850,8 +857,8 @@ function sichtbareSchritte(id: NonNullable<Unit['abschluss']>, settings: Setting
   return ABSCHLUSS[id].schritte.filter((s) => !s.physio || settings.physioSchritteZeigen);
 }
 
-function AbschlussView({ id, settings, checked, onSetzen, onDone }: {
-  id: NonNullable<Unit['abschluss']>; settings: Settings; checked: Record<string, boolean>; onSetzen: (id: string, erledigt: boolean) => void; onDone: () => void;
+function AbschlussView({ uhr, id, settings, checked, onSetzen, onDone }: {
+  uhr: ReactNode; id: NonNullable<Unit['abschluss']>; settings: Settings; checked: Record<string, boolean>; onSetzen: (id: string, erledigt: boolean) => void; onDone: () => void;
 }) {
   const schritte = sichtbareSchritte(id, settings);
   const alle = schritte.every((s) => checked[s.id]);
@@ -865,7 +872,7 @@ function AbschlussView({ id, settings, checked, onSetzen, onDone }: {
   return (
     <div className="screen">
       <div>
-        <span className="tag">Abschluss</span>
+        <div className="spread"><span className="tag">Abschluss</span>{uhr}</div>
         <h1 style={{ marginTop: 8, fontSize: 30 }}>{ABSCHLUSS[id].name}</h1>
         <p className="muted" style={{ fontSize: 16, marginTop: 4 }}>Ruhig dehnen, nicht wippen. Tipp eine Dehnung an, um Erklärung und Timer zu sehen.</p>
       </div>
@@ -1080,6 +1087,16 @@ function useNow(active: boolean, ms = 200): number {
   return now;
 }
 
+/** Läuft das ganze Training mit. */
+function Uhr({ draft }: { draft: Draft }) {
+  const zeit = formatDuration(dauerBis(draft, useNow(true, 500)));
+  return (
+    <span className="row small muted" style={{ gap: 4, fontWeight: 700, fontVariantNumeric: 'tabular-nums', flex: 'none' }} role="timer" aria-live="off" aria-label={`Trainingszeit ${zeit}`}>
+      <Icon name="clock" size={15} stroke={2.4} />{zeit}
+    </span>
+  );
+}
+
 /** Pause zwischen zwei Sätzen mit Countdown. */
 function SatzPause({ until, onEnd }: { until: number; onEnd: () => void }) {
   const now = useNow(true, 250);
@@ -1246,7 +1263,8 @@ function HoldTimer({ target, onStop }: { target: number; onStop: (sec: number) =
 
 function Summary({ unit, units, exercises, sessionId, result, draft, gewinn }: { unit: Unit; units: Unit[]; exercises: Exercise[]; sessionId: string; result: SaveResult | 'empty' | null; draft: Draft; gewinn: { punkte: Punkte; vorher: Punkte } | null }) {
   const app = useApp();
-  const [minutes] = useState(() => Math.max(1, Math.round((draft.dauerVorher ?? 0) / 60 + (Date.now() - draft.startedAt) / 60000)));
+  const [{ dauer, zeiten }] = useState(() => zeitenVon(draft, Date.now()));
+  const minutes = Math.max(1, Math.round(dauer / 60));
   return (
     <div className="screen" style={{ justifyContent: 'center' }}>
       {result === null && <p className="muted" style={{ textAlign: 'center' }}>Einen Moment …</p>}
@@ -1263,7 +1281,8 @@ function Summary({ unit, units, exercises, sessionId, result, draft, gewinn }: {
             <Icon name="check" size={44} stroke={3} />
           </div>
           <h1 style={{ textAlign: 'center' }}>Stark gemacht!</h1>
-          <p className="muted" style={{ textAlign: 'center', fontSize: 16 }}>{unit.name} · {minutes} Min.{draft.mode === 'zirkel' ? ' · Zirkel' : ''}</p>
+          <p className="muted" style={{ textAlign: 'center', fontSize: 16 }}>{unit.name}{draft.mode === 'zirkel' ? ' · Zirkel' : ''}</p>
+          <section className="card"><ZeitenListe dauer={dauer} zeiten={zeiten} zirkel={draft.mode === 'zirkel'} /></section>
           <Merken unit={unit} units={units} exercises={exercises} draft={draft} sessionId={sessionId} minuten={minutes} />
           {gewinn && <PunkteGewinn {...gewinn} />}
           {result.paused.map((p) => (

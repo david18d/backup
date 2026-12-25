@@ -344,3 +344,5 @@ textarea.input { min-height: 80px; resize: vertical; }
 
 /* Dehnungen im Abschluss: Name antippen klappt Erklärung und Timer auf */
 .dehnung-kopf { flex: 1; min-width: 0; min-height: 48px; display: flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+
+.einzug { padding-left: 14px; }

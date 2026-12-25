@@ -215,6 +215,16 @@ export const SEED_UNITS: Omit<Unit, 'vordefiniert'>[] = [
     id: 'unit_e', name: 'Seilklettern Toprope', reihenfolge: 5, inRotation: true, abschluss: 'C2', dauerMin: 60, keinZirkel: true,
     hinweis: 'Selbst gut aufwärmen. 6–10 leichte Routen, senkrecht oder Platte, deutlich unter deinem Niveau.',
     items: [{ exerciseId: 'toprope_route', saetze: 0, zielHinweis: '6–10 Routen' }]
+  },
+  {
+    id: 'unit_basic_health_1', name: 'Basic Health 1', reihenfolge: 6, inRotation: false, abschluss: 'C1', dauerMin: 35,
+    items: [
+      { exerciseId: 'rdl_kurzhantel', saetze: 3, zielWdh: 10 },
+      { exerciseId: 'bulgarian_split_squat', saetze: 3, zielWdh: 8, jeSeite: true },
+      { exerciseId: 'hip_thrust', saetze: 3, zielWdh: 10 },
+      { exerciseId: 'side_plank', saetze: 3, jeSeite: true, ...halten(4, 10) },
+      { exerciseId: 'pallof_press', saetze: 3, zielWdh: 10, jeSeite: true }
+    ]
   }
 ];
 

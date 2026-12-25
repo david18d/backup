@@ -1,5 +1,6 @@
 import type { Gefuehl, ParamWert, SchmerzVeraenderung, SessionEintrag, Unit, UnitItem } from '../types';
 import { V } from '../variant';
+import { ohneAlteIds } from '../logic/doppelt';
 
 export interface DraftSet {
   wdh?: number;
@@ -54,6 +55,11 @@ export function loadDraft(): Draft | null {
     if (d && (!d.mode || !Object.values(d.entries ?? {}).every((e) => e.exerciseId))) {
       localStorage.removeItem(KEY);
       return null;
+    }
+    if (d) {
+      if (d.items) d.items = ohneAlteIds(d.items);
+      if (d.extra) d.extra = ohneAlteIds(d.extra);
+      for (const k of Object.keys(d.entries).map(Number)) d.entries[k] = ohneAlteIds([d.entries[k]])[0];
     }
     return d;
   } catch {

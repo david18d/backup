@@ -422,6 +422,9 @@ const MEHR: Record<string, Animation> = {
   cossack: bau(SEITSCHRITT),
   adduktoren_dehnung: bau({ ...SEITSCHRITT, tempo: HALTEN }),
   seitspagat: bau({ huefte: [[100, 60], [100, 30]], breit: true, tritt: [[136, 0], [166, 0]], knie: 0, beide: { ellbogen: [[122, 84], [122, 52]], hand: [[116, 64], [122, 31]] }, tempo: HALTEN, oben: -34 }),
+  hueftabduktion_band: bau({ ...VORN, arm: [[-50, -140]], bein: [[-88, -88], [-56, -56]], bein2: [[268, 268]], seile: [['fuss1', 'fuss2']] }),
+  beincurl_band: bau({ huefte: [[104, 1]], rumpf: [180], kopf: [176], arm: [[150, 200]], bein: [[0, 4], [0, 105]], seile: [['fuss1', [194, 2]]], oben: 10 }),
+  crunch: bau({ ...RUECKENLAGE, rumpf: [180, 162], kopf: [174, 140], arm: [[60, 215], [45, 195]], rundung: [0, -5], tempo: [1.2, 0.5] }),
   monster_walk: { ...BASIS.seitliches_gehen, seile: [['fuss1', 'fuss2']] },
   beinheben_seitlich: bau({ ...SEITLAGE, bein: [[-2, -2], [26, 26]], punkte: { knie2: [[122, 3]], fuss2: [[142, 1]] } }),
   fire_hydrant: zeichnung({
@@ -619,15 +622,13 @@ const MEHR: Record<string, Animation> = {
 
 /** Übungen mit gleicher Bewegung */
 const GLEICH: Record<string, string[]> = {
-  ring_rows: ['ring_rudern'], loading_pin_boden: ['no_hang_block'], schulterblatt_klimmzug: ['active_hang', 'scapula_pullups'],
+  loading_pin_boden: ['no_hang_block'], schulterblatt_klimmzug: ['active_hang'],
   aussenrotation_band: ['aussenrotation'], klimmzug: ['klimmzug_max'], haengen_griffbrett: ['finger_aufwaermen', 'abrahangs', 'recruitment_pulls'],
   max_hangs: ['min_edge', 'density_hangs', 'sloper_hang', 'max_hang_20', 'max_hang_offen', 'pocket_hang', 'vollkrimp_hang', 'drei_finger_drag', 'halbkrimp_hang', 'pinch_haengen'],
-  einarm_hang: ['einarmig_haengen'], klimmzug_gewicht: ['chinup_gewicht'], fl_tuck: ['tuck_front_lever'], knieheben_hang: ['knieheben_haengend'],
-  pinch_block: ['plate_pinch', 'einarmig_block', 'max_pickup', 'scheiben_pinch'], kreuzheben_langhantel: ['kreuzheben'], rdl_einbeinig_kh: ['rdl_einbeinig'], rueckenstrecker_45: ['rueckenstrecker'],
-  bulgarian_split_squat: ['bulgarian_split'], cossack: ['ausfallschritt_seitlich'], hueft_90_90: ['hip_90_90'], frosch_dehnung: ['frog'], hueftbeuger_dehnung: ['hueftbeuger'], echse: ['eidechse'],
-  open_book: ['bws_rotation'], thread_the_needle: ['thread_needle'], schulter_dislocates: ['dislocates'], push_up_plus: ['serratus_pushup'], pike_push_up: ['pike_pushup'], dips: ['dips_barren'],
-  kb_bottom_up_press: ['kb_bottom_up'], ytw_schraegbank: ['ytw'], trizeps_band: ['trizeps_kabel'], kh_rudern_einarmig: ['kh_rudern'], hammer_curl: ['bizeps_curl', 'reverse_curl'],
-  unterarm_rotation: ['pronation'], fingerstrecker_band: ['fingerstrecker'], reiseimer: ['reisbehaelter'],
+  einarm_hang: ['einarmig_haengen'], klimmzug_gewicht: ['chinup_gewicht'],
+  pinch_block: ['plate_pinch', 'einarmig_block', 'max_pickup'], kreuzheben_langhantel: ['kreuzheben'],
+  cossack: ['ausfallschritt_seitlich'],
+  trizeps_band: ['trizeps_kabel'], hammer_curl: ['bizeps_curl', 'reverse_curl'],
   toprope_route: ['route_vorstieg', 'routen_pyramide', 'route_rotpunkt', 'route_onsight', 'route_laps'],
   boulder_leicht: ['einklettern', 'projekt', 'flash_training', 'boulder_triples', 'vier_mal_vier', 'linked_boulders', 'on_off', 'technik_drills', 'abklettern', 'onsight_boulder', 'platte', 'leise_fuesse'],
   quergang: ['quergang_pump', 'arc'], board_session: ['limit_boulder', 'board_limit', 'board_volumen', 'board_zirkel'], dyno: ['comp_style', 'koordination']

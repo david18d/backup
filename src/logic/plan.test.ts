@@ -20,8 +20,8 @@ describe('Vorlagen', () => {
   it('keine Negativ-Klimmzüge mehr', () => {
     expect(SEED_EXERCISES.some((e) => e.id === 'negativ_klimmzug')).toBe(false);
   });
-  it('fünf Trainings, alle ohne Freischaltung', () => {
-    expect(SEED_UNITS.map((u) => u.id)).toEqual(['unit_a', 'unit_b', 'unit_c', 'unit_d', 'unit_e']);
+  it('Trainings, alle ohne Freischaltung', () => {
+    expect(SEED_UNITS.map((u) => u.id)).toEqual(['unit_a', 'unit_b', 'unit_c', 'unit_d', 'unit_e', 'unit_basic_health_1']);
   });
 });
 

@@ -2,6 +2,7 @@ import Dexie, { type EntityTable } from 'dexie';
 import type { Achievement, Exercise, ParamDef, PainLog, Session, Settings, Stats, TestErgebnis, Unit, WeekStatus } from './types';
 import { V } from './variant';
 import { dayKey } from './logic/dates';
+import { DOPPELT, ohneAlteIds, trainingOhneDoppelte } from './logic/doppelt';
 
 export class AppDB extends Dexie {
   exercises!: EntityTable<Exercise, 'id'>;
@@ -65,6 +66,25 @@ export function newId(): string {
   return crypto.randomUUID();
 }
 
+/** Doppelte Übungen: Verlauf und eigene Trainings auf die verbliebene Übung umstellen, dann die alte löschen. */
+async function doppelteZusammenlegen(): Promise<void> {
+  for (const s of await db.sessions.toArray()) {
+    const eintraege = ohneAlteIds(s.eintraege);
+    if (eintraege !== s.eintraege) await db.sessions.update(s.id, { eintraege });
+  }
+  for (const u of await db.units.toArray()) {
+    const items = trainingOhneDoppelte(u.items);
+    if (items !== u.items) await db.units.update(u.id, { items });
+  }
+  for (const [alt, neu] of Object.entries(DOPPELT)) {
+    const ex = await db.exercises.get(alt);
+    if (!ex) continue;
+    // War die alte pausiert, bleibt es dabei; aktivieren geht jederzeit
+    if (ex.pausiert) await db.exercises.update(neu, { pausiert: true, pausiertGrund: ex.pausiertGrund });
+    await db.exercises.delete(alt);
+  }
+}
+
 /** Legt beim ersten Start Einstellungen und Vorlagen an; ergänzt neue Vorlagen bei Updates. */
 /** Parameter, die nachträglich zu Vorlagen dazukamen, auch bei schon angelegten Übungen ergänzen. */
 const NEUE_PARAMS = ['hantel'];
@@ -106,6 +126,8 @@ export async function ensureSeed(): Promise<void> {
         await db.units.put({ ...u, vordefiniert: true, inRotation: existing.inRotation, reihenfolge: existing.reihenfolge });
       }
     }
+    await doppelteZusammenlegen();
+
     // Vorlagen, die es in seed.ts nicht mehr gibt, entfernen (Verlauf bleibt erhalten)
     const seedIds = new Set(SEED_UNITS.map((u) => u.id));
     const stale = (await db.units.toArray()).filter((u) => u.vordefiniert && !seedIds.has(u.id));

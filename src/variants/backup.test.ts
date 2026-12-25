@@ -7,7 +7,7 @@ describe('BackUp-Katalog', () => {
   const ids = BACKUP.exercises.map((e) => e.id);
   it('Übungs-IDs eindeutig, Kategorien gültig', () => {
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids.length).toBeGreaterThan(SEED_EXERCISES.length + 150);
+    expect(ids.length).toBeGreaterThan(SEED_EXERCISES.length + 100);
     for (const e of BACKUP.exercises) expect(['gesundheit', 'bouldern', 'beide'], e.id).toContain(e.kategorie);
   });
   it('Trainings verweisen auf vorhandene Übungen und Gruppen', () => {
@@ -21,8 +21,8 @@ describe('BackUp-Katalog', () => {
   });
   it('Rücken-Plan bleibt Rotation, BackUp-Fassung bleibt erhalten', () => {
     const plan = BACKUP.units.filter((u) => u.gruppe === 'ruecken');
-    expect(plan.map((u) => u.id)).toEqual(['unit_a', 'unit_b', 'unit_c', 'unit_d', 'unit_e']);
-    expect(plan.every((u) => u.inRotation)).toBe(true);
+    expect(plan.map((u) => u.id)).toEqual(['unit_a', 'unit_b', 'unit_c', 'unit_d', 'unit_e', 'unit_basic_health_1']);
+    expect(plan.filter((u) => u.inRotation).map((u) => u.id)).toEqual(['unit_a', 'unit_b', 'unit_c', 'unit_d', 'unit_e']);
     expect(BACKUP.units.filter((u) => u.gruppe !== 'ruecken').every((u) => !u.inRotation)).toBe(true);
     const repeaters = BACKUP.exercises.find((e) => e.id === 'repeaters')!;
     expect(repeaters.parameter?.map((p) => p.id)).toContain('entlastung');

@@ -15,6 +15,7 @@ export const SEED_INTENSITAET: Record<string, Intensitaet> = {
   katze_kuh: 1, beckenkippen: 1, bracing_liegend: 1, plank_knie: 2, plank: 3, bear_hold: 2,
   pallof_hold: 2, glute_bridge_marsch: 3, hip_thrust: 3, hip_hinge_stab: 1, einbeinig_hinge: 2,
   sphinx: 1, nervengleiten: 1, open_book: 1, bws_rolle: 1, spaziergang: 1,
+  hueftabduktion_band: 2, beincurl_band: 2, crunch: 2,
   side_plank_wand: 1, dead_bug_gewicht: 3, holzhacker_halbknie: 3, stir_the_pot: 4, rollout_knie: 4,
   // Kraft unterer Rücken
   band_pull_through: 2, kb_deadlift: 3, rdl_kurzhantel: 4, rdl_einbeinig_kh: 3, rack_pull: 4,
@@ -31,14 +32,14 @@ export const SEED_INTENSITAET: Record<string, Intensitaet> = {
   // Schulter & Drücken
   face_pull: 2, band_pull_apart: 1, ytw_schraegbank: 2, aussenrotation_seitlage: 1, wall_slide: 1,
   push_up_plus: 2, floor_press: 3, schulterdruecken_sitzend: 3, trizeps_band: 2, kh_rudern_einarmig: 3,
-  wand_liegestuetz: 1, pike_push_up: 4, dips_barren: 4, kb_bottom_up_press: 3, reverse_fly: 2,
+  wand_liegestuetz: 1, pike_push_up: 4, kb_bottom_up_press: 3, reverse_fly: 2,
   // Finger & Unterarm
   repeaters: 4, max_hangs: 5, min_edge: 5, density_hangs: 4, sloper_hang: 3, pinch_block: 3,
   plate_pinch: 3, finger_curls: 2, wrist_roller: 2, unterarm_rotation: 1, fingerstrecker_band: 1,
   reiseimer: 1, wrist_curl: 2, pinch_haengen: 4, einarmig_block: 4,
   // Zug & Körperspannung
   klimmzug_band: 3, active_hang: 2, dead_hang: 2, lock_off_oben: 4, lock_off_90: 4, hammer_curl: 2,
-  knieheben_hang: 4, tuck_front_lever: 5, klimmzug_gewicht: 5, typewriter: 5, archer_pullup: 5,
+  knieheben_hang: 4, klimmzug_gewicht: 5, typewriter: 5, archer_pullup: 5,
   einarmig_haengen: 5, scapula_dips: 3,
   // An der Wand
   quergang: 2, boulder_leicht: 4

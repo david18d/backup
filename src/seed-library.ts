@@ -1,7 +1,7 @@
 // Übungs-Datenbank: weitere Übungen zum freien Zusammenstellen von Trainings.
 // Zusammengestellt aus gängigen Physio-Übungen für den unteren Rücken (u. a. McGill)
 // und klettertypischem Kraft-, Finger- und Ausgleichstraining (u. a. Lattice Training).
-// Bewusst weggelassen: Übungen mit starker Wirbelsäulenbeugung unter Last (Sit-ups, Crunches,
+// Bewusst weggelassen: Übungen mit starker Wirbelsäulenbeugung unter Last (Sit-ups,
 // Russian Twists), Sprünge, Campus-Board und exzentrisch betonte Übungen.
 // Kreuzheben-Varianten sind enthalten, mit Hinweis auf Abstimmung mit Physio.
 // Die IDs nicht ändern, sonst gehen Verknüpfungen zum Verlauf verloren.
@@ -91,6 +91,20 @@ export const LIBRARY_EXERCISES: SeedExercise[] = [
   {
     id: 'beinheben_seitlich', name: 'Seitliches Beinheben im Liegen', kategorie: 'gesundheit', messart: 'wdh',
     beschreibung: 'Seitlage, unteres Bein gebeugt. Oberes Bein gestreckt leicht nach hinten oben anheben, Zehen zeigen nach vorn.'
+  },
+  {
+    id: 'hueftabduktion_band', name: 'Hüftabduktion mit Theraband', kategorie: 'gesundheit', messart: 'wdh',
+    beschreibung: `Aufrecht stehen, Theraband um beide Knöchel, gern an der Wand festhalten. Ein Bein gestreckt zur Seite führen und langsam zurück. Becken bleibt gerade, Oberkörper kippt nicht mit. ${BRACING}`,
+    parameter: [katalog('band')]
+  },
+  {
+    id: 'beincurl_band', name: 'Beincurl mit Theraband', kategorie: 'gesundheit', messart: 'wdh',
+    beschreibung: 'Bauchlage, Theraband um die Knöchel und hinter dir tief befestigt. Fersen langsam Richtung Po ziehen und kontrolliert zurück. Hüfte bleibt am Boden, kein Hohlkreuz. Kräftigt die Rückseite der Oberschenkel.',
+    parameter: [katalog('band')]
+  },
+  {
+    id: 'crunch', name: 'Crunch', kategorie: 'gesundheit', messart: 'wdh',
+    beschreibung: 'Rückenlage, Füße aufgestellt. Nur Kopf und Schulterblätter langsam anheben, der untere Rücken bleibt am Boden. Nicht am Kopf ziehen. Schonender für den Rücken ist der McGill Curl-up, den du auch bei den Übungen findest. Bei Rückenschmerzen lieber den nehmen.'
   },
   {
     id: 'monster_walk', name: 'Monster Walk mit Miniband', kategorie: 'gesundheit', messart: 'wdh',
@@ -300,10 +314,6 @@ export const LIBRARY_EXERCISES: SeedExercise[] = [
     id: 'knieheben_hang', name: 'Knieheben im Hang', kategorie: 'bouldern', messart: 'wdh',
     beschreibung: `An der Stange hängen und die Knie kontrolliert bis zur Hüfthöhe heben. Becken nicht einrollen, nicht schwingen. Bei Rückenschmerz weglassen. ${ABSTEIGEN}`
   },
-  {
-    id: 'tuck_front_lever', name: 'Tuck Front Lever', kategorie: 'bouldern', messart: 'zeit',
-    beschreibung: `Fortgeschritten. Im Hang Knie zur Brust, Rücken waagerecht, Arme gestreckt nach unten drücken. Nur wenn der Rücken stabil ist. ${ABSTEIGEN}`
-  },
 
   // ── Gesundheit: Kraft für den unteren Rücken ───────────────
   // Rücken, die Last gewohnt sind, sind belastbarer. Mit leichten Varianten beginnen,
@@ -323,8 +333,9 @@ export const LIBRARY_EXERCISES: SeedExercise[] = [
     beschreibung: `Hanteln vor den Oberschenkeln, Knie leicht gebeugt. Hüfte nach hinten schieben, bis die Rückseite der Beine zieht, dann aufrichten. Rücken bleibt gerade. ${BRACING}`
   },
   {
-    id: 'rdl_einbeinig_kh', name: 'Einbeiniges Kreuzheben mit Kurzhantel', kategorie: 'gesundheit', messart: 'gewicht_wdh',
-    beschreibung: 'Hantel in der Hand gegenüber dem Standbein. Wie eine Wippe nach vorn neigen, Becken bleibt waagerecht. Gern mit Halt an der Wand.'
+    id: 'rdl_einbeinig_kh', name: 'Einbeiniges Kreuzheben', kategorie: 'gesundheit', messart: 'gewicht_wdh',
+    beschreibung: 'Hantel in der Hand gegenüber dem Standbein. Wie eine Wippe nach vorn neigen, Becken bleibt waagerecht. Gern mit Halt an der Wand.',
+    parameter: [katalog('hantel')]
   },
   {
     id: 'rack_pull', name: 'Kreuzheben von Erhöhung (Rack Pull)', kategorie: 'gesundheit', messart: 'gewicht_wdh',
@@ -364,7 +375,8 @@ export const LIBRARY_EXERCISES: SeedExercise[] = [
   },
   {
     id: 'bulgarian_split_squat', name: 'Bulgarian Split Squat', kategorie: 'gesundheit', messart: 'gewicht_wdh',
-    beschreibung: 'Hinterer Fuß auf einer Bank, vorderes Bein beugen, bis das hintere Knie fast den Boden berührt. Oberkörper aufrecht. Gern mit Halt.'
+    beschreibung: 'Hinterer Fuß auf einer Bank, vorderes Bein beugen, bis das hintere Knie fast den Boden berührt. Oberkörper aufrecht. Gern mit Halt.',
+    parameter: [katalog('hantel')]
   },
   {
     id: 'step_down', name: 'Step-down vom Kasten', kategorie: 'gesundheit', messart: 'wdh',
@@ -439,11 +451,6 @@ export const LIBRARY_EXERCISES: SeedExercise[] = [
   {
     id: 'pike_push_up', name: 'Pike Push-up', kategorie: 'beide', messart: 'wdh',
     beschreibung: 'Po hoch (umgekehrtes V), Kopf zwischen den Händen Richtung Boden senken und hochdrücken. Kräftigt die Schultern als Ausgleich zum Ziehen.'
-  },
-  {
-    id: 'dips_barren', name: 'Dips am Barren', kategorie: 'beide', messart: 'wdh',
-    beschreibung: 'Am Barren stützen, nur so tief, wie die Schultern sich gut anfühlen. Schultern unten, Oberkörper leicht nach vorn. Mit Band erleichtern möglich.',
-    parameter: [katalog('gewicht')]
   },
   {
     id: 'kb_bottom_up_press', name: 'Bottom-up Press mit Kettlebell', kategorie: 'beide', messart: 'gewicht_wdh',

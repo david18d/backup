@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useApp } from '../app-context';
-import { db, werkseinstellungen, withDefaults } from '../db';
+import { db, ensureSeed, werkseinstellungen, withDefaults } from '../db';
 import { Icon } from '../components/Icon';
 import { Segmente, Stepper, Switch } from '../components/ui';
 import type { Settings } from '../types';
@@ -72,6 +72,8 @@ export function SettingsScreen() {
     setBusy(true);
     try {
       await restoreBackup(pending);
+      // Ältere Sicherungen auf den heutigen Stand bringen
+      await ensureSeed();
       await refresh();
       setPending(null);
       app.toast('Wiederhergestellt. Willkommen zurück!');
